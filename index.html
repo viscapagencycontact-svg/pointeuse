@@ -437,7 +437,7 @@ const PARAMS = new URLSearchParams(location.search);
 const ETAB = (PARAMS.get('e') || CONFIG.ETABLISSEMENT_PAR_DEFAUT).toLowerCase().replace(/[^a-z0-9-_]/g, '-');
 const MODE_GERANT = PARAMS.has('gerant') || window.FORCE_GERANT === true;
 // L'espace gérant a sa propre application (dossier gerant/) : on y redirige l'ancien lien ?gerant
-if (PARAMS.has('gerant') && !window.FORCE_GERANT && location.protocol === 'https:') { PARAMS.delete('gerant'); location.replace('gerant/' + (PARAMS.toString() ? '?' + PARAMS : '')); }
+if (PARAMS.has('gerant') && !window.FORCE_GERANT && location.protocol === 'https:') { PARAMS.delete('gerant'); location.replace('/gerant/' + (PARAMS.toString() ? '?' + PARAMS : '')); }
 const DEMO = PARAMS.has('demo') || !CONFIG.firebaseConfig.apiKey;
 
 const $ = s => document.querySelector(s);
@@ -1356,8 +1356,8 @@ function ongletAppareils() {
 // ----- Onglet : Réglages -----
 function ongletReglages() {
   const base = location.origin + location.pathname;
-  const lienK = base + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
-  const lienG = base.replace(/gerant\/?$/, '').replace(/index\.html$/, '') + 'gerant/' + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
+  const lienK = location.origin + '/pointeuse/' + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
+  const lienG = location.origin + '/gerant/' + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
   $('#g-contenu').innerHTML = '<h2>Réglages</h2><p class="g-intro">Identifiant de l’établissement : <b style="color:var(--blanc)">' + esc(ETAB) + '</b>' + (DEMO ? ' · <span style="color:var(--or)">mode démo</span>' : '') + '</p>' +
     '<div class="bloc"><h3>Établissement</h3><div class="ligne-form">' +
     '<label>Nom affiché<input class="inp" id="r-nom" value="' + esc(G.config.nom) + '" style="width:280px"></label>' +
