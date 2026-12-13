@@ -449,16 +449,36 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
 const pad2 = n => String(n).padStart(2, '0');
-const cleDate = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
-const jourDecale = (n, base = new Date()) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + n);
-const heure = ts => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+// ---- Heure de France, quel que soit le réglage de l'appareil ----
+const FUSEAU = 'Europe/Paris';
+let decalage = Number(LS.get(K('decalage'), 0)) || 0;   // écart avec l'heure du serveur
+const maintenant = () => Date.now() + decalage;
+const _fmtParis = new Intl.DateTimeFormat('en-GB', { timeZone: FUSEAU, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+function paris(ts) {   // {a, m, j, h, mi, s} à Paris
+  const o = {}; _fmtParis.formatToParts(new Date(ts)).forEach(p => { o[p.type] = p.value; });
+  return { a: +o.year, m: +o.month, j: +o.day, h: +o.hour % 24, mi: +o.minute, s: +o.second };
+}
+const cleDate = d => { const p = paris(d instanceof Date ? d.getTime() : d); return p.a + '-' + pad2(p.m) + '-' + pad2(p.j); };
+// Un « jour » est représenté par midi UTC de ce jour à Paris (stable quel que soit le fuseau de l'appareil)
+const dateDeCle = c => { const [y, m, d] = c.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); };
+const jourDecale = (n, base) => { const b = dateDeCle(cleDate(base === undefined ? maintenant() : base)); return new Date(b.getTime() + n * 864e5); };
+const heure = ts => { const p = paris(ts); return pad2(p.h) + ':' + pad2(p.mi); };
+const numJour = d => +cleDate(d).slice(8);
+const numMois = d => +cleDate(d).slice(5, 7);
+// Heure saisie (date + HH:MM) interprétée à Paris → horodatage
+function tsParis(cle, hhmm) {
+  const [y, m, d] = cle.split('-').map(Number), [H, M] = hhmm.split(':').map(Number);
+  const essai = Date.UTC(y, m - 1, d, H, M);
+  const p = paris(essai), vu = Date.UTC(p.a, p.m - 1, p.j, p.h, p.mi);
+  return essai - (vu - essai);
+}
 const dureeTxt = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + pad2(m % 60); };
 const dureeCsv = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ':' + pad2(m % 60); };
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const majuscule = s => s.charAt(0).toUpperCase() + s.slice(1);
-const dateLongue = d => majuscule(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+const dateLongue = d => majuscule(new Date(d instanceof Date ? d.getTime() : d).toLocaleDateString('fr-FR', { timeZone: FUSEAU, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
 function avecDelai(promesse, ms) {
   return Promise.race([promesse, new Promise((_, rej) => setTimeout(() => rej(new Error('delai')), ms))]);
 }
@@ -482,17 +502,16 @@ const TYPES = {
 const ORDRE_TYPES = ['arrivee', 'debut_pause', 'fin_pause', 'depart'];
 const POSSIBLES = { absent: ['arrivee'], present: ['debut_pause', 'depart'], pause: ['fin_pause'] };
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const lundiDe = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return jourDecale(-((x.getDay() + 6) % 7), x); };
-const dateDeCle = c => { const [y, m, d] = c.split('-').map(Number); return new Date(y, m - 1, d); };
-const indexJour = (d = new Date()) => (d.getDay() + 6) % 7;
-const mois = d => d.toLocaleDateString('fr-FR', { month: 'long' });
+const indexJour = (d) => (dateDeCle(cleDate(d === undefined ? maintenant() : d)).getUTCDay() + 6) % 7;
+const lundiDe = (d) => { const base = d === undefined ? maintenant() : d; return jourDecale(-indexJour(base), base); };
+const mois = d => new Date(d instanceof Date ? d.getTime() : d).toLocaleDateString('fr-FR', { timeZone: FUSEAU, month: 'long' });
 const minutesDe = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
 function dureeCreneau(c) { let m = minutesDe(c.f) - minutesDe(c.d); if (m <= 0) m += 1440; return m; }
 function listeCreneaux(v) { return Array.isArray(v) ? v.filter(c => c && c.d && c.f) : (v && typeof v === 'object' ? Object.values(v).filter(c => c && c.d && c.f) : []); }
 function creneauxTxt(v) { return listeCreneaux(v).map(c => c.d + ' – ' + c.f).join(' · '); }
 function libelleSemaine(cle) {
   const l = dateDeCle(cle), dm = jourDecale(6, l);
-  return 'Semaine du ' + l.getDate() + (l.getMonth() !== dm.getMonth() ? ' ' + mois(l) : '') + ' au ' + dm.getDate() + ' ' + mois(dm) + ' ' + dm.getFullYear();
+  return 'Semaine du ' + numJour(l) + (numMois(l) !== numMois(dm) ? ' ' + mois(l) : '') + ' au ' + numJour(dm) + ' ' + mois(dm) + ' ' + cleDate(dm).slice(0, 4);
 }
 const COULEURS = ['#C9A86A', '#3A7BD5', '#2E9E5B', '#E08A2E', '#9B6BCF', '#D2453F', '#2BA8A0', '#C46A8F'];
 
@@ -619,7 +638,7 @@ function etatDepuis(evts) {
 // Regroupe les pointages d'UN salarié (triés) en services : arrivée → départ, pauses déduites
 function calculerSessions(evts, maintenant) {
   const sessions = []; let s = null;
-  const nouvelle = (ts, anomalie) => { s = { date: cleDate(new Date(ts)), debut: null, fin: null, pauses: [], pauseDebut: null, anomalie: anomalie || '', nb: 0 }; sessions.push(s); };
+  const nouvelle = (ts, anomalie) => { s = { date: cleDate(ts), debut: null, fin: null, pauses: [], pauseDebut: null, anomalie: anomalie || '', nb: 0 }; sessions.push(s); };
   for (const e of evts) {
     if (e.type === 'arrivee') {
       if (s && !s.fin && s.debut) s.anomalie = 'Départ non pointé';
@@ -657,10 +676,7 @@ let pointagesJours = {};
 let planningSemaine = LS.get(K('planning'), {});
 let fileAttente = LS.get(K('file'), []);
 let enLigne = navigator.onLine;
-// Décalage entre l'horloge de la tablette et l'heure du serveur (protège contre une tablette mal réglée)
-let decalage = Number(LS.get(K('decalage'), 0)) || 0;
-const maintenant = () => Date.now() + decalage;
-let jourCourant = cleDate(new Date());
+let jourCourant = cleDate(maintenant());
 let desabosJours = [];
 let minuteur = null;
 let saisie = '', essais = 0, bloqueJusqu = 0;
@@ -678,17 +694,14 @@ function appliquerConfig() {
   document.title = (MODE_GERANT ? 'Gérant · ' : 'Pointeuse · ') + (config.nom || CONFIG.NOM_PAR_DEFAUT);
 }
 function majHorloge() {
-  const d = new Date(maintenant());
-  $('#h-h').textContent = pad2(d.getHours());
-  $('#h-m').textContent = pad2(d.getMinutes());
-  $('#date-jour').textContent = dateLongue(d);
+  const t = maintenant(), p = paris(t);
+  $('#h-h').textContent = pad2(p.h);
+  $('#h-m').textContent = pad2(p.mi);
+  $('#date-jour').textContent = dateLongue(t);
 }
 function majStatut() {
   const el = $('#statut'); const n = fileAttente.length;
   if (DEMO) { el.className = 'statut demo'; el.textContent = 'Mode démo'; return; }
-  const fuseau = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
-  if (fuseau && fuseau !== 'Europe/Paris') { el.className = 'statut hors-ligne'; el.textContent = 'Fuseau horaire de la tablette à régler sur Paris'; return; }
-  if (Math.abs(decalage) > 120000) { el.className = 'statut hors-ligne'; el.textContent = 'Horloge de la tablette déréglée (heure corrigée)'; return; }
   el.className = 'statut ' + (enLigne ? 'en-ligne' : 'hors-ligne');
   el.textContent = (enLigne ? 'En ligne' : 'Hors ligne') + (n ? ' · ' + n + ' en attente' : '');
 }
@@ -703,7 +716,7 @@ function lancerKiosque() {
   store.surDecalage(ms => { decalage = ms; LS.set(K('decalage'), ms); majStatut(); });
   setInterval(() => {
     viderFile();
-    const j = cleDate(new Date());
+    const j = cleDate(maintenant());
     if (j !== jourCourant) { jourCourant = j; abonnerJours(); }
   }, 20000);
   majStatut();
@@ -713,7 +726,7 @@ function lancerKiosque() {
 }
 function abonnerJours() {
   desabosJours.forEach(f => f()); desabosJours = [];
-  const dates = [cleDate(jourDecale(-1)), cleDate(new Date())];
+  const dates = [cleDate(jourDecale(-1)), cleDate(maintenant())];
   pointagesJours = {};
   dates.forEach(d => {
     pointagesJours[d] = LS.get(K('j_' + d), {});
@@ -798,7 +811,7 @@ function ouvrirAction(id, s) {
   $('#act-avatar').style.background = s.couleur || 'var(--or)';
   $('#act-nom').textContent = 'Bonjour ' + s.prenom;
   $('#act-dernier').textContent = der && Date.now() - der.ts < 18 * 3600e3
-    ? 'Dernier pointage : ' + TYPES[der.type].label + ' à ' + heure(der.ts) + (cleDate(new Date(der.ts)) !== cleDate(new Date()) ? ' (hier)' : '')
+    ? 'Dernier pointage : ' + TYPES[der.type].label + ' à ' + heure(der.ts) + (cleDate(der.ts) !== cleDate(maintenant()) ? ' (hier)' : '')
     : 'Aucun pointage aujourd’hui';
   const prevu = creneauxTxt((planningSemaine[id] || {})[indexJour()]);
   $('#act-prevu').textContent = prevu ? 'Planning du jour : ' + prevu : '';
@@ -858,7 +871,7 @@ async function pointer(type) {
   const ts = maintenant();
   const item = {
     pid: store.nouvelleCle(),
-    date: cleDate(new Date(ts)),
+    date: cleDate(ts),
     data: { salarieId: id, type, ts, photo: !!photo, appareil: store.uid() || 'inconnu' },
     photo, ok1: false, ok2: !photo
   };
@@ -896,7 +909,7 @@ async function ecrireUneFois(chemin, valeur) {
 
 // ----- Confirmation -----
 function confirmer(s, type, ts, evts) {
-  const h = new Date(ts).getHours();
+  const h = paris(ts).h;
   const textes = {
     arrivee:     ['Bonjour ' + s.prenom, 'Arrivée enregistrée à ' + heure(ts), 'var(--vert)'],
     debut_pause: ['Bonne pause ' + s.prenom, 'Début de pause à ' + heure(ts), 'var(--orange)'],
@@ -908,7 +921,7 @@ function confirmer(s, type, ts, evts) {
   $('#ecran-confirmation').style.background = textes[2];
   let total = '';
   if (type === 'depart') {
-    const t = totalDuJour(evts, cleDate(new Date(ts)), ts);
+    const t = totalDuJour(evts, cleDate(ts), ts);
     if (t >= 60000) total = 'Total aujourd’hui : ' + dureeTxt(t);
   }
   $('#conf-total').textContent = total;
@@ -1012,7 +1025,7 @@ function panneauGerant() {
   ab('config', v => { if (!DEMO && (!v || !v.nom)) s.maj('config', { nom: CONFIG.NOM_PAR_DEFAUT }).catch(() => {}); G.config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); $('#g-nom').textContent = G.config.nom; rafraichir(['presence', 'reglages']); });
   ab('salaries', v => { G.salaries = v || {}; rafraichir(['presence', 'salaries']); });
   G.jours = {};
-  [cleDate(jourDecale(-1)), cleDate(new Date())].forEach(d => ab('pointages/' + d, v => { G.jours[d] = v || {}; rafraichir(['presence']); }));
+  [cleDate(jourDecale(-1)), cleDate(maintenant())].forEach(d => ab('pointages/' + d, v => { G.jours[d] = v || {}; rafraichir(['presence']); }));
   if (!DEMO) {
     ab('demandes', v => { G.demandes = v || {}; majBadge(); rafraichir(['appareils']); });
     ab('membres', v => { G.membres = v || {}; majBadge(); rafraichir(['appareils']); });
@@ -1075,7 +1088,7 @@ function journal(action, details) {
 
 // ----- Onglet : Qui est là -----
 function ongletPresence() {
-  const auj = cleDate(new Date());
+  const auj = cleDate(maintenant());
   const nb = { present: 0, pause: 0, absent: 0 };
   const liste = listeSalaries(false);
   const cartes = liste.map(([id, s]) => {
@@ -1088,13 +1101,13 @@ function ongletPresence() {
     let info = 'Pas encore pointé aujourd’hui';
     if (etat === 'present') info = 'Arrivé(e) à ' + heure(enCours && enCours.debut ? enCours.debut : der.ts);
     else if (etat === 'pause') info = 'En pause depuis ' + heure(der.ts);
-    else if (der && der.type === 'depart' && cleDate(new Date(der.ts)) === auj) info = 'Parti(e) à ' + heure(der.ts);
+    else if (der && der.type === 'depart' && cleDate(der.ts) === auj) info = 'Parti(e) à ' + heure(der.ts);
     if (tot > 0) info += ' · ' + dureeTxt(tot);
     const prevu = listeCreneaux(((G.planAuj || {})[id] || {})[indexJour()]);
     if (prevu.length) {
       info += ' · Prévu ' + creneauxTxt(prevu);
-      const pointeAuj = ev.some(e => cleDate(new Date(e.ts)) === auj);
-      const n = new Date(); const mn = n.getHours() * 60 + n.getMinutes();
+      const pointeAuj = ev.some(e => cleDate(e.ts) === auj);
+      const n = paris(maintenant()); const mn = n.h * 60 + n.mi;
       if (etat === 'absent' && !pointeAuj && mn > minutesDe(prevu[0].d) + 5) info += ' · en retard';
     }
     const lib = { present: 'Présent', pause: 'En pause', absent: 'Absent' }[etat];
@@ -1103,7 +1116,7 @@ function ongletPresence() {
       '<span class="pastille p-' + etat + '">' + lib + '</span></div></div>';
   }).join('');
   $('#g-contenu').innerHTML =
-    '<h2>Qui est là</h2><p class="g-intro">' + esc(dateLongue(new Date())) + ' · mise à jour en temps réel</p>' +
+    '<h2>Qui est là</h2><p class="g-intro">' + esc(dateLongue(maintenant())) + ' · mise à jour en temps réel</p>' +
     (liste.length
       ? '<div class="resume"><span class="chip"><b style="color:var(--vert)">' + nb.present + '</b>présents</span><span class="chip"><b style="color:var(--orange)">' + nb.pause + '</b>en pause</span><span class="chip"><b style="color:var(--gris)">' + nb.absent + '</b>absents</span></div><div class="cartes">' + cartes + '</div>'
       : '<div class="vide">Aucun salarié pour l’instant.<br><br><button class="btn or" data-act="exemples">Ajouter 4 salariés d’exemple</button> <button class="btn" data-act="aller" data-o="salaries">Ajouter un salarié</button></div>');
@@ -1123,14 +1136,14 @@ function ongletPlanning() {
   const sem = G.semaine || cleDate(lundiDe());
   G.semaine = sem;
   abonnerPlanning(sem);
-  const l = dateDeCle(sem), auj = cleDate(new Date());
+  const l = dateDeCle(sem), auj = cleDate(maintenant());
   const info = G.plInfo || {}, pl = G.pl;
   const sals = listeSalaries(false);
   const publie = !!info.publie;
   let html = '<h2>Planning</h2><p class="g-intro">Cliquez sur une case pour saisir les horaires. Publiez le planning pour l’envoyer par e-mail à toute l’équipe.</p>' +
     '<div class="pl-nav"><button class="btn petit" data-act="sem" data-n="-7">‹</button><span class="pl-semaine">' + esc(libelleSemaine(sem)) + '</span><button class="btn petit" data-act="sem" data-n="7">›</button>' +
     '<button class="btn petit" data-act="sem" data-n="0">Cette semaine</button><button class="btn petit" data-act="sem" data-n="next">Semaine prochaine</button></div>' +
-    '<div class="pl-nav"><span class="etat-pl ' + (publie ? 'publie">Publié le ' + esc(new Date(info.publieLe).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })) : 'brouillon">Brouillon · pas encore envoyé') + '</span>' +
+    '<div class="pl-nav"><span class="etat-pl ' + (publie ? 'publie">Publié le ' + esc(new Date(info.publieLe).toLocaleString('fr-FR', { timeZone: FUSEAU, dateStyle: 'short', timeStyle: 'short' })) : 'brouillon">Brouillon · pas encore envoyé') + '</span>' +
     '<button class="btn" data-act="copier-sem">Copier la semaine précédente</button>' +
     '<button class="btn or" data-act="publier">' + (publie ? 'Renvoyer à toute l’équipe' : 'Publier et envoyer par e-mail') + '</button></div>' +
     '<p class="note" style="font-size:17px;margin-bottom:14px">' + (publie
@@ -1140,7 +1153,7 @@ function ongletPlanning() {
   if (!sals.length) { $('#g-contenu').innerHTML = html + '<div class="vide">Ajoutez d’abord vos salariés (onglet Salariés).</div>'; return; }
   let totEquipe = 0;
   html += '<div class="bloc t-wrap"><table class="pl"><tr><th></th>' +
-    JOURS.map((j, i) => { const d = jourDecale(i, l); return '<th class="' + (cleDate(d) === auj ? 'auj' : '') + '">' + j.slice(0, 3) + '<br>' + d.getDate() + '/' + pad2(d.getMonth() + 1) + '</th>'; }).join('') +
+    JOURS.map((j, i) => { const d = jourDecale(i, l); return '<th class="' + (cleDate(d) === auj ? 'auj' : '') + '">' + j.slice(0, 3) + '<br>' + numJour(d) + '/' + pad2(numMois(d)) + '</th>'; }).join('') +
     '<th>Total</th></tr>' +
     sals.map(([id, s]) => {
       let tot = 0;
@@ -1163,7 +1176,7 @@ function ouvrirModalCase() {
   const s = G.salaries[id]; const d = jourDecale(j, dateDeCle(G.semaine));
   const cr = listeCreneaux(((G.pl || {})[id] || {})[j]);
   const v = (i, k) => esc(cr[i] ? cr[i][k] : '');
-  $('#g-modal-corps').innerHTML = '<h3>' + esc(s.prenom) + ' · ' + JOURS[j] + ' ' + d.getDate() + ' ' + esc(mois(d)) + '</h3>' +
+  $('#g-modal-corps').innerHTML = '<h3>' + esc(s.prenom) + ' · ' + JOURS[j] + ' ' + numJour(d) + ' ' + esc(mois(d)) + '</h3>' +
     '<div class="ligne-form"><label>Début<input type="time" class="inp" id="c1d" value="' + v(0, 'd') + '"></label><label>Fin<input type="time" class="inp" id="c1f" value="' + v(0, 'f') + '"></label>' +
     '<span class="note" style="font-size:16px;padding-bottom:12px">Service 1</span></div>' +
     '<div class="ligne-form"><label>Début<input type="time" class="inp" id="c2d" value="' + v(1, 'd') + '"></label><label>Fin<input type="time" class="inp" id="c2f" value="' + v(1, 'f') + '"></label>' +
@@ -1203,7 +1216,7 @@ async function envoyerEmail(payload) {
 
 // ----- Onglet : Pointages du jour -----
 async function ongletPointages() {
-  const d = G.datePointages || cleDate(new Date());
+  const d = G.datePointages || cleDate(maintenant());
   const c = $('#g-contenu');
   c.innerHTML = '<h2>Pointages</h2><p class="g-intro">Détail par jour, avec la photo de chaque pointage. Ajoutez un pointage oublié ou supprimez une erreur : chaque correction est tracée.</p>' +
     '<div class="ligne-form" style="margin-bottom:20px"><label>Jour<input type="date" class="inp" id="pt-date" value="' + d + '"></label>' +
@@ -1213,15 +1226,15 @@ async function ongletPointages() {
   try { pts = await avecDelai(G.store.lire('pointages/' + d), 10000) || {}; }
   catch (e) { if (G.onglet === 'pointages') $('#pt-liste').textContent = 'Impossible de charger les pointages (connexion ?).'; return; }
   try { photos = await avecDelai(G.store.lire('photos/' + d), 15000) || {}; } catch (e) {}
-  if (G.onglet !== 'pointages' || (G.datePointages || cleDate(new Date())) !== d) return;
+  if (G.onglet !== 'pointages' || (G.datePointages || cleDate(maintenant())) !== d) return;
   const parSal = {};
   for (const pid in pts) { const p = pts[pid]; (parSal[p.salarieId] = parSal[p.salarieId] || []).push(Object.assign({ pid }, p)); }
   const ids = Object.keys(parSal).sort((a, b) => nomComplet(G.salaries[a]).localeCompare(nomComplet(G.salaries[b]), 'fr'));
-  const maintenant = d === cleDate(new Date()) ? Date.now() : null;
+  const enCoursJusqua = d === cleDate(maintenant()) ? Date.now() : null;
   let html = ids.length ? '' : '<div class="vide" style="margin-bottom:16px">Aucun pointage ce jour-là.</div>';
   ids.forEach(id => {
     const s = G.salaries[id]; const ev = parSal[id].sort((a, b) => a.ts - b.ts);
-    const ses = calculerSessions(ev, maintenant);
+    const ses = calculerSessions(ev, enCoursJusqua);
     const tot = ses.reduce((a, x) => a + (x.travail || 0), 0);
     const anomalies = ses.filter(x => x.anomalie).map(x => x.anomalie);
     html += '<div class="bloc"><div class="bloc-tete"><div class="c-nom"><span class="mini-av" style="background:' + esc((s && s.couleur) || '#555') + '">' + esc(initiale(s)) + '</span>' + esc(nomComplet(s)) + '</div>' +
@@ -1273,8 +1286,8 @@ function genererPin() { for (let i = 0; i < 500; i++) { const p = String(Math.fl
 
 // ----- Onglet : Export -----
 function ongletExport() {
-  const auj = new Date();
-  const du = G.exportDu || cleDate(new Date(auj.getFullYear(), auj.getMonth(), 1));
+  const auj = maintenant();
+  const du = G.exportDu || cleDate(auj).slice(0, 8) + '01';
   const au = G.exportAu || cleDate(auj);
   $('#g-contenu').innerHTML = '<h2>Export</h2><p class="g-intro">Heures travaillées par salarié sur une période (pauses déduites). Le fichier CSV s’ouvre dans Excel et peut être envoyé au comptable.</p>' +
     '<div class="bloc"><div class="ligne-form"><label>Du<input type="date" class="inp" id="ex-du" value="' + du + '"></label><label>Au<input type="date" class="inp" id="ex-au" value="' + au + '"></label>' +
@@ -1285,7 +1298,7 @@ async function donneesExport() {
   const du = $('#ex-du').value, au = $('#ex-au').value;
   if (!du || !au || du > au) throw new Error('Période invalide');
   G.exportDu = du; G.exportAu = au;
-  const fin = cleDate(jourDecale(1, new Date(au + 'T12:00:00')));
+  const fin = cleDate(jourDecale(1, dateDeCle(au)));
   const brut = await avecDelai(G.store.plage('pointages', du, fin), 20000);
   const parSal = {};
   for (const d in brut) for (const pid in brut[d]) { const p = brut[d][pid]; (parSal[p.salarieId] = parSal[p.salarieId] || []).push(Object.assign({ pid }, p)); }
@@ -1343,7 +1356,7 @@ function ongletAppareils() {
   $('#g-contenu').innerHTML = '<h2>Appareils</h2><p class="g-intro">Une tablette connectée pour la première fois apparaît ici : vérifiez que son code correspond à celui affiché sur la tablette, puis validez-la. Un(e) responsable qui se connecte à l’espace gérant avec son propre compte apparaît aussi ici.</p>' +
     '<div class="bloc"><h3>En attente de validation</h3>' +
     (attente.length ? '<div class="t-wrap"><table class="t"><tr><th>Code</th><th>Compte</th><th>Demande</th><th></th></tr>' +
-      attente.map(([uid, d]) => '<tr><td style="letter-spacing:.2em;color:var(--or);font-size:22px">' + esc(uid.slice(0, 6).toUpperCase()) + '</td><td>' + esc(d.email) + '</td><td>' + (d.ts ? new Date(d.ts).toLocaleString('fr-FR') : '') + '</td>' +
+      attente.map(([uid, d]) => '<tr><td style="letter-spacing:.2em;color:var(--or);font-size:22px">' + esc(uid.slice(0, 6).toUpperCase()) + '</td><td>' + esc(d.email) + '</td><td>' + (d.ts ? new Date(d.ts).toLocaleString('fr-FR', { timeZone: FUSEAU }) : '') + '</td>' +
         '<td style="text-align:right;white-space:nowrap">' + (d.type === 'responsable' ? '<span class="tag" style="margin-right:8px">demande responsable</span>' : '') +
         '<button class="btn petit or" data-act="valider-app" data-role="tablette" data-uid="' + uid + '">Tablette</button> <button class="btn petit or" data-act="valider-app" data-role="gerant" data-uid="' + uid + '">Responsable</button> <button class="btn petit danger" data-act="refuser-app" data-uid="' + uid + '">Refuser</button></td></tr>').join('') + '</table></div>'
       : '<p class="note">Aucune demande.</p>') + '</div>' +
@@ -1401,11 +1414,11 @@ async function purgerPhotos(manuel) {
   for (let i = CONFIG.CONSERVATION_PHOTOS_JOURS; i < CONFIG.CONSERVATION_PHOTOS_JOURS + 150; i++) upd[cleDate(jourDecale(-i))] = null;
   try {
     await avecDelai(G.store.maj('photos', upd), 15000);
-    await G.store.ecrire('config/dernierePurge', cleDate(new Date()));
+    await G.store.ecrire('config/dernierePurge', cleDate(maintenant()));
     if (manuel) toast('Anciennes photos supprimées');
   } catch (e) { if (manuel) toast('Échec de la suppression (connexion ?)'); }
 }
-function purgerPhotosAuto() { if (G.ouvert && G.config.dernierePurge !== cleDate(new Date())) purgerPhotos(false); }
+function purgerPhotosAuto() { if (G.ouvert && G.config.dernierePurge !== cleDate(maintenant())) purgerPhotos(false); }
 
 function redimensionnerImage(fichier, max) {
   return new Promise((ok, ko) => {
@@ -1510,7 +1523,7 @@ const ACTIONS_G = {
     });
     await G.store.maj('salaries', upd); journal('salaries_exemple', '4 salariés d’exemple'); toast('4 salariés ajoutés (codes 1234, 2345, 3456, 4567)');
   },
-  jour(d) { const base = new Date(($('#pt-date').value || cleDate(new Date())) + 'T12:00:00'); G.datePointages = cleDate(jourDecale(+d.n, base)); ongletPointages(); },
+  jour(d) { const base = dateDeCle($('#pt-date').value || cleDate(maintenant())); G.datePointages = cleDate(jourDecale(+d.n, base)); ongletPointages(); },
   photo(d) {
     const pj = G.photosJour; if (!pj) return;
     const p = pj.pts[d.pid];
@@ -1529,10 +1542,10 @@ const ACTIONS_G = {
     const sal = $('#pt-sal').value, type = $('#pt-type').value, h = $('#pt-heure').value;
     const date = $('#pt-date').value;
     if (!sal || !h || !date) return toast('Choisissez un salarié et une heure');
-    const ts = new Date(date + 'T' + h + ':00').getTime();
+    const ts = tsParis(date, h);
     const pid = G.store.nouvelleCle();
     const data = { salarieId: sal, type, ts, photo: false, manuel: true, par: G.store.email() || 'gérant', appareil: G.store.uid() || 'gerant' };
-    await G.store.ecrire('pointages/' + cleDate(new Date(ts)) + '/' + pid, data);
+    await G.store.ecrire('pointages/' + cleDate(ts) + '/' + pid, data);
     journal('ajout_manuel', { pid, pointage: data });
     toast('Pointage ajouté'); ongletPointages();
   },
