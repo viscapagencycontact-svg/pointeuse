@@ -506,6 +506,7 @@ class FirebaseStore {
   async plage(p, a, b) { const s = await this.ref(p).orderByKey().startAt(a).endAt(b).get(); return s.val() || {}; }
   nouvelleCle() { return this.ref('pointages').push().key; }
   surConnexion(cb) { this.db.ref('.info/connected').on('value', s => cb(!!s.val())); }
+  surDecalage(cb) { this.db.ref('.info/serverTimeOffset').on('value', s => cb(Number(s.val()) || 0)); }
 }
 
 class LocalStore {   // MODE DÉMO : données sur cet appareil uniquement
@@ -565,6 +566,7 @@ class LocalStore {   // MODE DÉMO : données sur cet appareil uniquement
   }
   nouvelleCle() { return genId(); }
   surConnexion(cb) { cb(true); }
+  surDecalage(cb) { cb(0); }
 }
 
 /* =========================================================
@@ -624,6 +626,9 @@ let pointagesJours = {};
 let planningSemaine = LS.get(K('planning'), {});
 let fileAttente = LS.get(K('file'), []);
 let enLigne = navigator.onLine;
+// Décalage entre l'horloge de la tablette et l'heure du serveur (protège contre une tablette mal réglée)
+let decalage = Number(LS.get(K('decalage'), 0)) || 0;
+const maintenant = () => Date.now() + decalage;
 let jourCourant = cleDate(new Date());
 let desabosJours = [];
 let minuteur = null;
@@ -642,7 +647,7 @@ function appliquerConfig() {
   document.title = 'Pointeuse · ' + (config.nom || CONFIG.NOM_PAR_DEFAUT);
 }
 function majHorloge() {
-  const d = new Date();
+  const d = new Date(maintenant());
   $('#h-h').textContent = pad2(d.getHours());
   $('#h-m').textContent = pad2(d.getMinutes());
   $('#date-jour').textContent = dateLongue(d);
@@ -650,6 +655,9 @@ function majHorloge() {
 function majStatut() {
   const el = $('#statut'); const n = fileAttente.length;
   if (DEMO) { el.className = 'statut demo'; el.textContent = 'Mode démo'; return; }
+  const fuseau = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+  if (fuseau && fuseau !== 'Europe/Paris') { el.className = 'statut hors-ligne'; el.textContent = 'Fuseau horaire de la tablette à régler sur Paris'; return; }
+  if (Math.abs(decalage) > 120000) { el.className = 'statut hors-ligne'; el.textContent = 'Horloge de la tablette déréglée (heure corrigée)'; return; }
   el.className = 'statut ' + (enLigne ? 'en-ligne' : 'hors-ligne');
   el.textContent = (enLigne ? 'En ligne' : 'Hors ligne') + (n ? ' · ' + n + ' en attente' : '');
 }
@@ -661,6 +669,7 @@ function lancerKiosque() {
   store.ecouter('salaries', v => { salaries = v || {}; LS.set(K('salaries'), salaries); });
   abonnerJours();
   store.surConnexion(ok => { enLigne = ok; majStatut(); if (ok) viderFile(); });
+  store.surDecalage(ms => { decalage = ms; LS.set(K('decalage'), ms); majStatut(); });
   setInterval(() => {
     viderFile();
     const j = cleDate(new Date());
@@ -806,7 +815,7 @@ async function pointer(type) {
   const { id, s } = salarieCourant;
   const evts = evenementsSalarie(id, pointagesJours, fileAttente);
   const der = evts[evts.length - 1];
-  if (der && der.type === type && Date.now() - der.ts < CONFIG.ANTI_DOUBLON) {
+  if (der && der.type === type && maintenant() - der.ts < CONFIG.ANTI_DOUBLON) {
     $('#action-msg').textContent = 'Déjà enregistré il y a moins d’une minute';
     return;
   }
@@ -815,7 +824,7 @@ async function pointer(type) {
   vibrer(30);
   const photo = config.photo !== false ? await capturerPhoto() : null;
   fermerCamera();
-  const ts = Date.now();
+  const ts = maintenant();
   const item = {
     pid: store.nouvelleCle(),
     date: cleDate(new Date(ts)),
