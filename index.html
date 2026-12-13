@@ -23,9 +23,16 @@
 <meta name="apple-mobile-web-app-title" content="Pointeuse">
 <meta name="theme-color" content="#0B0B0B">
 <title>Pointeuse</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+// Deux applications installables : la pointeuse (tablette) et l'espace gérant (?gerant)
+(function () {
+  var g = /[?&]gerant\b/.test(location.search);
+  document.write('<link rel="manifest" href="' + (g ? 'manifest-gerant.json' : 'manifest.json') + '">' +
+    '<link rel="icon" href="' + (g ? 'gerant-192.png' : 'icon-192.png') + '">' +
+    '<link rel="apple-touch-icon" href="' + (g ? 'gerant-192.png' : 'apple-touch-icon.png') + '">');
+  if (g) document.title = 'Gérant · Pointeuse';
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
@@ -357,8 +364,10 @@ table.pl{border-collapse:separate;border-spacing:6px;min-width:940px;width:100%}
       <h2 id="g-login-etab"></h2>
       <input class="champ" id="g-email" type="email" placeholder="E-mail du gérant" autocomplete="username" required>
       <input class="champ" id="g-mdp" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+      <label class="note" style="display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:19px;cursor:pointer"><input type="checkbox" id="g-rester" style="width:22px;height:22px;accent-color:var(--or)">Rester connecté sur cet appareil</label>
       <button class="btn-or" id="g-login-btn" type="submit">Se connecter</button>
       <p class="erreur" id="g-erreur"></p>
+      <p class="note" style="font-size:16px">Sur la tablette du comptoir, laissez la case décochée : déconnexion automatique après 5 minutes sans activité.</p>
       <button class="btn-lien seul-kiosque" type="button" id="g-annuler-login">Retour au kiosque</button>
     </form>
   </div>
@@ -662,7 +671,7 @@ function appliquerConfig() {
   if (config.logo) { logo.src = config.logo; logo.hidden = false; } else { logo.hidden = true; logo.removeAttribute('src'); }
   $('#mention-photo').textContent = config.photo === false ? 'Pointage sécurisé par code personnel'
     : 'Une photo est prise à chaque pointage · Conservation ' + CONFIG.CONSERVATION_PHOTOS_JOURS + ' jours';
-  document.title = 'Pointeuse · ' + (config.nom || CONFIG.NOM_PAR_DEFAUT);
+  document.title = (MODE_GERANT ? 'Gérant · ' : 'Pointeuse · ') + (config.nom || CONFIG.NOM_PAR_DEFAUT);
 }
 function majHorloge() {
   const d = new Date(maintenant());
@@ -963,6 +972,8 @@ function ouvrirGerant(pleinePage) {
 }
 function afficherLoginGerant() {
   $('#g-login').hidden = false; $('#g-panneau').hidden = true;
+  $('#g-rester').checked = LS.get('pt_gerant_rester', true) === true;
+  $('#g-rester').closest('label').hidden = !G.pleinePage;
   $('#g-mdp').value = ''; $('#g-login-btn').disabled = false;
 }
 async function verifierGerant() {
@@ -1006,9 +1017,19 @@ function panneauGerant() {
   ab('planning/' + cleDate(lundiDe()), v => { G.planAuj = v || {}; rafraichir(['presence']); });
   G.desabos.push(() => { (G.plDesabos || []).forEach(f => f()); G.plDesabos = []; G.plSem = null; G.prive = undefined; });
   G.horloge = setInterval(() => rafraichir(['presence']), 60000);
+  armerInactiviteGerant();
   setTimeout(purgerPhotosAuto, 1500);
   ouvrirOnglet(G.onglet);
 }
+// Sans « Rester connecté » (ou depuis la tablette en mode kiosque) : déconnexion après 5 min sans activité
+let minuteurGerant = null;
+function armerInactiviteGerant() {
+  clearTimeout(minuteurGerant);
+  if (DEMO || !G.ouvert) return;
+  if (G.pleinePage && LS.get('pt_gerant_rester', true) === true) return;
+  minuteurGerant = setTimeout(() => { toast('Déconnecté après 5 minutes d\u2019inactivité'); deconnexionGerant(); }, 5 * 60000);
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (G.ouvert) armerInactiviteGerant(); }, true));
 async function fermerGerant() {
   G.desabos.forEach(f => f()); G.desabos = []; clearInterval(G.horloge); G.ouvert = false;
   if (!DEMO && !G.pleinePage && G.store) await G.store.deconnexion().catch(() => {});
@@ -1586,6 +1607,9 @@ function brancherEvenements() {
   $('#form-g-login').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('#g-login-btn'); btn.disabled = true; $('#g-erreur').textContent = '';
+    const rester = $('#g-rester').checked;
+    LS.set('pt_gerant_rester', rester);
+    if (G.store && G.store.persistance !== undefined && G.pleinePage) G.store.persistance = rester ? 'local' : 'session';
     try { await G.store.connexion($('#g-email').value.trim(), $('#g-mdp').value); }
     catch (err) { $('#g-erreur').textContent = messageErreurAuth(err); btn.disabled = false; }
   });
