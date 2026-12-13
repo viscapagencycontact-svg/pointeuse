@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<!--
+  POINTEUSE KIOSQUE — Viscap
+  ---------------------------------------------------------------
+  • Un seul fichier. Hébergement : GitHub Pages (HTTPS obligatoire pour la caméra).
+  • Données en ligne : Firebase Realtime Database (offre gratuite Spark).
+  • Sans configuration Firebase (bloc firebaseConfig vide) → MODE DÉMO :
+    tout est stocké sur l'appareil uniquement, pratique pour tester.
+  • Liens :
+      index.html               → kiosque (tablette au comptoir)
+      index.html?gerant        → espace gérant (téléphone / ordinateur)
+      index.html?e=mon-resto   → autre établissement (plusieurs kiosques)
+      index.html?demo          → forcer le mode démo
+  • Caméra : ne fonctionne qu'en HTTPS ou sur localhost.
+-->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pointeuse">
+<meta name="theme-color" content="#0B0B0B">
+<title>Gérant</title>
+<script>window.FORCE_GERANT = true;</script>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{
+  --noir:#0B0B0B; --noir2:#141414; --noir3:#1E1E1E; --ligne:#2A2A2A;
+  --blanc:#F5F2EC; --gris:#8C877E; --gris2:#5E5A54; --or:#C9A86A;
+  --vert:#2E9E5B; --orange:#E08A2E; --bleu:#3A7BD5; --rouge:#D2453F;
+  --serif:'Cormorant Garamond', Georgia, serif;
+  --sans:'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--noir);color:var(--blanc);font-family:var(--sans);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+input,select,textarea{-webkit-user-select:text;user-select:text;font-family:var(--sans)}
+button{font-family:var(--sans);cursor:pointer}
+[hidden]{display:none!important}
+#app{position:fixed;inset:0}
+
+/* ---------- Écrans ---------- */
+.ecran{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;visibility:hidden;transform:translateY(14px);
+  transition:opacity .25s ease,transform .25s ease,visibility 0s linear .25s;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.ecran.actif{opacity:1;visibility:visible;transform:none;transition:opacity .25s ease,transform .25s ease}
+.centre{align-items:center;justify-content:center;padding:24px;text-align:center}
+
+/* ---------- Cartes (connexion, attente) ---------- */
+.carte{width:min(480px,100%);background:var(--noir2);border:1px solid var(--ligne);border-radius:24px;padding:40px 36px;text-align:center}
+.marque{font-family:var(--serif);font-weight:500;letter-spacing:.32em;font-size:30px;text-transform:uppercase}
+.filet{width:56px;height:1px;background:var(--or);margin:18px auto}
+.carte h2{font-size:24px;letter-spacing:.18em;text-transform:uppercase;color:var(--gris);font-weight:500;margin-bottom:22px}
+.champ{width:100%;height:58px;background:var(--noir);border:1px solid var(--ligne);border-radius:14px;color:var(--blanc);font-size:22px;padding:0 18px;margin-bottom:14px;outline:none}
+.champ:focus{border-color:var(--or)}
+.btn-or{width:100%;height:60px;border:none;border-radius:14px;background:var(--or);color:#111;font-size:24px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
+.btn-or:disabled{opacity:.5}
+.btn-lien{background:none;border:none;color:var(--gris);font-size:20px;letter-spacing:.12em;text-transform:uppercase;margin-top:18px;padding:8px}
+.erreur{color:var(--rouge);font-size:20px;min-height:28px;margin-top:10px}
+.note{color:var(--gris);font-size:20px;line-height:1.45}
+.code-appareil{font-size:46px;letter-spacing:.3em;color:var(--or);margin:16px 0 6px;font-weight:500}
+.spinner{width:46px;height:46px;border:2px solid var(--ligne);border-top-color:var(--or);border-radius:50%;animation:tourne 1s linear infinite;margin:24px auto 0}
+@keyframes tourne{to{transform:rotate(360deg)}}
+
+/* ---------- Accueil ---------- */
+.entete{display:flex;justify-content:center;padding:30px 24px 0}
+.nom-etab{position:relative;display:flex;align-items:center;gap:18px;font-family:var(--serif);font-weight:500;font-size:34px;letter-spacing:.24em;text-transform:uppercase;padding-bottom:10px}
+.nom-etab img{height:58px;max-width:180px;object-fit:contain}
+.nom-etab::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--or)}
+.nom-etab.appui::after{width:100%;transition:width 3s linear}
+.accueil-grille{flex:1;display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:40px;padding:0 56px;min-height:0}
+.bloc-horloge{text-align:center}
+.horloge{font-weight:300;font-size:clamp(140px,17vw,230px);line-height:.92;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.dp{display:inline-block;animation:clignote 2s ease-in-out infinite;margin:0 .02em}
+@keyframes clignote{50%{opacity:.2}}
+.date-jour{font-size:30px;letter-spacing:.2em;text-transform:uppercase;color:var(--gris)}
+.bloc-pin{position:relative;display:flex;flex-direction:column;align-items:center}
+.pin-titre{font-size:24px;letter-spacing:.26em;text-transform:uppercase;color:var(--gris)}
+.points{display:flex;gap:24px;margin:20px 0 8px}
+.points i{width:22px;height:22px;border-radius:50%;border:2px solid var(--gris2);transition:background .15s,border-color .15s}
+.points i.plein{background:var(--or);border-color:var(--or)}
+.points.erreur i{background:var(--rouge);border-color:var(--rouge)}
+.points.tremble{animation:tremble .45s}
+@keyframes tremble{20%,60%{transform:translateX(-14px)}40%,80%{transform:translateX(14px)}}
+.pin-msg{height:32px;font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--rouge)}
+.pave{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
+.touche{width:clamp(92px,10vw,114px);height:clamp(92px,10vw,114px);border-radius:26px;background:var(--noir3);border:1px solid var(--ligne);color:var(--blanc);
+  font-size:46px;font-weight:500;display:flex;align-items:center;justify-content:center;transition:transform .08s,background .15s}
+.touche.presse{transform:scale(.93);background:#2c2c2c}
+.touche.sec{font-size:20px;letter-spacing:.14em;text-transform:uppercase;color:var(--gris)}
+.touche.ok{color:var(--or);border-color:rgba(201,168,106,.45)}
+.pied{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:0 32px 22px;font-size:20px;letter-spacing:.12em;text-transform:uppercase;color:var(--gris2)}
+.statut::before{content:'●';margin-right:8px}
+.statut.en-ligne{color:var(--vert)} .statut.hors-ligne{color:var(--orange)} .statut.demo{color:var(--or)}
+.blocage{position:absolute;inset:-12px;background:rgba(11,11,11,.95);border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:26px;letter-spacing:.16em;text-transform:uppercase;color:var(--rouge);text-align:center;gap:6px}
+.blocage b{font-size:110px;color:var(--blanc);font-weight:300;letter-spacing:0}
+/* Tailles qui s'adaptent à la hauteur de l'écran (évite les chevauchements sur tablette) */
+.horloge{font-size:min(17vw,30vh)}
+.touche{width:clamp(64px,min(10vw,11.5vh),114px);height:clamp(64px,min(10vw,11.5vh),114px);font-size:clamp(30px,min(4.4vw,5vh),46px)}
+.pave{gap:clamp(10px,1.8vh,16px)}
+.accueil-grille{min-height:0;overflow:hidden}
+@media (orientation:portrait){
+  .entete{padding-top:2.5vh}
+  .nom-etab{font-size:min(6vw,3.4vh)}
+  .accueil-grille{grid-template-columns:1fr;gap:2.5vh;padding:0 24px;align-content:center}
+  .horloge{font-size:min(24vw,13vh)}
+  .bloc-horloge .filet{margin:1.6vh auto !important}
+  .date-jour{font-size:min(4.4vw,2.6vh)}
+  .pin-titre{font-size:min(4vw,2.3vh)}
+  .points{margin:1.4vh 0 .6vh}
+  .touche{width:min(20vw,9.6vh);height:min(20vw,9.6vh);font-size:min(8vw,4.4vh)}
+  .touche.sec{font-size:min(3.4vw,1.9vh)}
+  .pave{gap:min(3.5vw,1.6vh)}
+  .pied{flex-direction:column;gap:6px;text-align:center;font-size:min(3.4vw,1.9vh);padding-bottom:2vh}
+}
+
+/* ---------- Choix de l'action ---------- */
+#ecran-action{align-items:center;justify-content:center;padding:32px}
+.salut{display:flex;align-items:center;gap:26px}
+.avatar{width:100px;height:100px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:50px;font-weight:600;color:#fff;flex-shrink:0}
+.salut h1{font-family:var(--serif);font-weight:500;font-size:68px;letter-spacing:.03em;line-height:1}
+.dernier{font-size:24px;letter-spacing:.14em;text-transform:uppercase;color:var(--gris);margin:16px 0 36px;min-height:30px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:22px;width:min(880px,100%)}
+.btn-action{height:clamp(140px,22vh,196px);border-radius:28px;border:none;color:#fff;font-size:38px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:transform .1s,background .2s,color .2s}
+.btn-action svg{width:50px;height:50px}
+.btn-action:active:not(:disabled){transform:scale(.97)}
+.btn-action:disabled{background:var(--noir3)!important;color:#45423d;cursor:default}
+.a-arrivee{background:var(--vert)} .a-debut_pause{background:var(--orange)} .a-fin_pause{background:var(--bleu)} .a-depart{background:var(--rouge)}
+.action-msg{color:var(--orange);font-size:22px;letter-spacing:.12em;text-transform:uppercase;min-height:30px;margin-top:18px}
+.annuler{margin-top:12px;background:none;border:1px solid var(--ligne);color:var(--gris);font-size:22px;letter-spacing:.22em;text-transform:uppercase;padding:14px 44px;border-radius:40px}
+
+/* ---------- Confirmation ---------- */
+#ecran-confirmation{align-items:center;justify-content:center;text-align:center;background:var(--vert);color:#fff}
+.coche{width:150px;height:150px}
+.coche circle{stroke-dasharray:283;stroke-dashoffset:283}
+.coche path{stroke-dasharray:70;stroke-dashoffset:70}
+#ecran-confirmation.actif .coche circle{animation:trace .55s ease forwards}
+#ecran-confirmation.actif .coche path{animation:trace .35s ease .45s forwards}
+@keyframes trace{to{stroke-dashoffset:0}}
+.conf-titre{font-family:var(--serif);font-weight:500;font-size:86px;line-height:1;margin-top:26px}
+.conf-sous{font-size:42px;letter-spacing:.12em;text-transform:uppercase;margin-top:14px}
+.conf-total{font-size:30px;letter-spacing:.14em;text-transform:uppercase;margin-top:14px;opacity:.9;min-height:38px}
+.barre{position:absolute;left:0;bottom:0;height:10px;width:0;background:rgba(255,255,255,.55)}
+.barre.go{width:100%;transition:width 3s linear}
+
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:80}
+#flash.on{animation:flash .4s ease}
+@keyframes flash{0%{opacity:0}25%{opacity:.75}100%{opacity:0}}
+#video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+/* ---------- Espace gérant ---------- */
+.gerant{position:fixed;inset:0;background:var(--noir);z-index:40;display:flex;-webkit-user-select:text;user-select:text}
+.g-login{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+.g-panneau{flex:1;display:flex;min-height:0;min-width:0}
+.g-menu{width:250px;flex-shrink:0;background:var(--noir2);border-right:1px solid var(--ligne);display:flex;flex-direction:column;padding:26px 14px 18px;overflow:auto}
+.g-marque{font-family:var(--serif);font-size:23px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;padding:0 12px}
+.g-sous{color:var(--or);font-size:17px;letter-spacing:.24em;text-transform:uppercase;padding:6px 12px 24px}
+.g-menu nav{display:flex;flex-direction:column;gap:4px}
+.g-onglet{position:relative;background:none;border:none;color:var(--gris);text-align:left;padding:12px 14px;border-radius:10px;font-size:20px;letter-spacing:.12em;text-transform:uppercase}
+.g-onglet.actif{background:var(--noir3);color:var(--blanc)}
+.badge{display:inline-block;min-width:22px;padding:0 6px;margin-left:8px;border-radius:11px;background:var(--rouge);color:#fff;font-size:15px;text-align:center;letter-spacing:0}
+.g-bas{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:20px}
+.g-contenu{flex:1;overflow:auto;padding:34px 42px 60px;min-width:0}
+.g-contenu h2{font-family:var(--serif);font-weight:500;font-size:42px;letter-spacing:.05em;line-height:1.1}
+.g-intro{color:var(--gris);font-size:19px;margin:6px 0 24px;line-height:1.4}
+.g-contenu h3{font-size:20px;letter-spacing:.16em;text-transform:uppercase;color:var(--or);font-weight:500;margin:0 0 12px}
+.btn{height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--ligne);background:var(--noir3);color:var(--blanc);font-size:18px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.btn:hover{border-color:#3a3a3a}
+.btn.or{background:var(--or);border-color:var(--or);color:#111;font-weight:600}
+.btn.danger{color:var(--rouge)}
+.btn.petit{height:36px;padding:0 12px;font-size:16px}
+.btn.plein{width:100%}
+.resume{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+.chip{padding:8px 16px;border-radius:30px;background:var(--noir2);border:1px solid var(--ligne);font-size:18px;letter-spacing:.1em;text-transform:uppercase}
+.chip b{font-weight:600;margin-right:6px}
+.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.c-pres{background:var(--noir2);border:1px solid var(--ligne);border-radius:16px;padding:18px;display:flex;gap:16px;align-items:center}
+.c-pres .avatar{width:56px;height:56px;font-size:26px}
+.c-nom{font-size:23px;font-weight:500;letter-spacing:.04em}
+.c-info{color:var(--gris);font-size:17px;margin-top:4px}
+.pastille{display:inline-block;padding:3px 11px;border-radius:20px;font-size:15px;letter-spacing:.12em;text-transform:uppercase;margin-top:6px;color:#fff}
+.p-present{background:var(--vert)} .p-pause{background:var(--orange)} .p-absent{background:#33302c;color:var(--gris)}
+.bloc{background:var(--noir2);border:1px solid var(--ligne);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+.bloc-tete{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.bloc-tete .c-nom{display:flex;align-items:center;gap:12px}
+.mini-av{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#fff}
+.total{font-size:20px;letter-spacing:.08em;color:var(--or)}
+.t-wrap{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:18px}
+.t th{text-align:left;color:var(--gris);font-weight:500;letter-spacing:.12em;text-transform:uppercase;font-size:15px;padding:10px;border-bottom:1px solid var(--ligne);white-space:nowrap}
+.t td{padding:11px 10px;border-bottom:1px solid #1c1c1c;vertical-align:middle}
+.t tr:last-child td{border-bottom:none}
+.type{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.type::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--c)}
+.tag{font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--or);border:1px solid rgba(201,168,106,.4);border-radius:6px;padding:1px 6px;margin-left:6px}
+.alerte{color:var(--orange)}
+.vignette{width:46px;height:46px;border-radius:8px;object-fit:cover;cursor:zoom-in;border:1px solid var(--ligne);display:block}
+.ligne-form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.ligne-form label{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--gris);letter-spacing:.12em;text-transform:uppercase}
+.inp{height:46px;background:var(--noir);border:1px solid var(--ligne);border-radius:10px;color:var(--blanc);font-size:19px;padding:0 12px;outline:none;min-width:0}
+.inp:focus{border-color:var(--or)}
+input[type=color].inp{width:64px;padding:4px}
+.coche-l{flex-direction:row!important;align-items:center;height:46px;gap:10px!important}
+.coche-l input{width:22px;height:22px;accent-color:var(--or)}
+.vide{padding:40px;text-align:center;color:var(--gris);font-size:20px;border:1px dashed var(--ligne);border-radius:16px}
+.lien-copie{font-family:ui-monospace,Menlo,monospace;font-size:15px;background:var(--noir);border:1px solid var(--ligne);border-radius:8px;padding:10px 12px;word-break:break-all;margin:6px 0 4px;color:var(--blanc)}
+.logo-apercu{height:70px;max-width:220px;object-fit:contain;background:#000;border:1px solid var(--ligne);border-radius:10px;padding:6px}
+.prevu{font-size:24px;letter-spacing:.14em;text-transform:uppercase;color:var(--or);margin:-22px 0 32px;min-height:30px}
+/* Planning */
+.pl-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pl-semaine{font-size:24px;letter-spacing:.06em;padding:0 8px}
+.etat-pl{display:inline-block;padding:6px 14px;border-radius:20px;font-size:16px;letter-spacing:.12em;text-transform:uppercase}
+.etat-pl.brouillon{background:#33302c;color:var(--gris)}
+.etat-pl.publie{background:rgba(46,158,91,.18);color:#5fd08f}
+table.pl{border-collapse:separate;border-spacing:6px;min-width:940px;width:100%}
+.pl th{font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:var(--gris);font-weight:500;text-align:center;padding:4px;line-height:1.3}
+.pl th.auj{color:var(--or)}
+.pl td.nom{white-space:nowrap;font-size:19px;padding-right:6px}
+.case{background:var(--noir2);border:1px solid var(--ligne);border-radius:10px;height:64px;min-width:100px;text-align:center;cursor:pointer;font-size:17px;line-height:1.35;vertical-align:middle;transition:border-color .15s}
+.case:hover{border-color:var(--or)}
+.case.plein{background:rgba(201,168,106,.10);border-color:rgba(201,168,106,.35)}
+.case .repos{color:var(--gris2);font-size:14px;letter-spacing:.12em;text-transform:uppercase}
+.pl td.tot{color:var(--or);font-size:18px;text-align:center;white-space:nowrap}
+.sans-email{color:var(--orange);font-size:14px;letter-spacing:.06em;margin-left:6px}
+#g-modal{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:70;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{background:var(--noir2);border:1px solid var(--ligne);border-radius:20px;padding:26px;width:min(580px,100%);max-height:90vh;overflow:auto}
+.modal h3{font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--or);font-weight:500;margin-bottom:16px}
+.modal .ligne-form{margin-bottom:14px}
+.jours-chk{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 18px}
+.jours-chk label{display:flex;align-items:center;gap:6px;background:var(--noir);border:1px solid var(--ligne);border-radius:8px;padding:6px 10px;font-size:17px;cursor:pointer}
+.jours-chk input{accent-color:var(--or);width:18px;height:18px}
+#visionneuse{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;cursor:zoom-out}
+#visionneuse img{max-width:90vw;max-height:78vh;border-radius:12px}
+#visionneuse p{font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--blanc)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(30px);background:var(--blanc);color:#111;padding:14px 24px;border-radius:12px;font-size:19px;letter-spacing:.05em;
+  opacity:0;pointer-events:none;transition:.25s;z-index:95;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}
+@media (max-width:780px){
+  .g-panneau{flex-direction:column}
+  .g-menu{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px;gap:6px;border-right:none;border-bottom:1px solid var(--ligne)}
+  .g-menu nav{flex-direction:row;flex-wrap:wrap;gap:4px}
+  .g-marque,.g-sous{display:none}
+  .g-onglet{padding:8px 10px;font-size:17px}
+  .g-bas{margin:0;padding:0;flex-direction:row;flex-wrap:wrap}
+  .g-contenu{padding:20px 16px 50px}
+  .g-contenu h2{font-size:32px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Chargement -->
+  <section id="ecran-chargement" class="ecran centre actif">
+    <div class="marque">Pointeuse</div>
+    <div class="spinner"></div>
+    <p class="note" id="chargement-msg" style="margin-top:22px"></p>
+  </section>
+
+  <!-- Connexion de la tablette (une seule fois) -->
+  <section id="ecran-login" class="ecran centre">
+    <form class="carte" id="form-login" autocomplete="on">
+      <div class="marque">Pointeuse</div>
+      <div class="filet"></div>
+      <h2>Connexion de la tablette</h2>
+      <input class="champ" id="login-email" type="email" placeholder="E-mail de la tablette" autocomplete="username" required>
+      <input class="champ" id="login-mdp" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+      <button class="btn-or" id="login-btn" type="submit">Se connecter</button>
+      <p class="erreur" id="login-erreur"></p>
+      <p class="note">À faire une seule fois : la tablette reste connectée.</p>
+    </form>
+  </section>
+
+  <!-- En attente de validation par le gérant -->
+  <section id="ecran-attente" class="ecran centre">
+    <div class="carte">
+      <div class="marque">Pointeuse</div>
+      <div class="filet"></div>
+      <h2>En attente de validation</h2>
+      <p class="note">Cette tablette doit être autorisée par le gérant.<br>Code de l'appareil :</p>
+      <div class="code-appareil" id="attente-code">——</div>
+      <p class="note" id="attente-email"></p>
+      <p class="note" id="attente-aide" style="margin-top:14px"></p>
+      <div class="spinner"></div>
+      <button class="btn-or" id="attente-gerant" style="margin-top:28px">Ouvrir l'espace gérant</button>
+      <button class="btn-lien" id="attente-deco">Changer de compte</button>
+    </div>
+  </section>
+
+  <!-- Accueil + pavé numérique -->
+  <section id="ecran-accueil" class="ecran">
+    <header class="entete">
+      <div class="nom-etab" id="nom-etab"><img id="logo-etab" alt="" hidden><span id="nom-etab-txt"></span></div>
+    </header>
+    <div class="accueil-grille">
+      <div class="bloc-horloge">
+        <div class="horloge"><span id="h-h">00</span><span class="dp">:</span><span id="h-m">00</span></div>
+        <div class="filet" style="margin:26px auto"></div>
+        <div class="date-jour" id="date-jour"></div>
+      </div>
+      <div class="bloc-pin">
+        <div class="pin-titre">Tapez votre code</div>
+        <div class="points" id="points"><i></i><i></i><i></i><i></i></div>
+        <div class="pin-msg" id="pin-msg"></div>
+        <div class="pave" id="pave"></div>
+        <div class="blocage" id="blocage" hidden>Trop d'essais<b id="blocage-compte">30</b>Réessayez dans quelques secondes</div>
+      </div>
+    </div>
+    <footer class="pied">
+      <span id="mention-photo">Une photo est prise à chaque pointage · Conservation 30 jours</span>
+      <span class="statut" id="statut"></span>
+    </footer>
+  </section>
+
+  <!-- Choix de l'action -->
+  <section id="ecran-action" class="ecran">
+    <div class="salut">
+      <div class="avatar" id="act-avatar">S</div>
+      <h1 id="act-nom">Bonjour</h1>
+    </div>
+    <div class="dernier" id="act-dernier"></div>
+    <div class="prevu" id="act-prevu"></div>
+    <div class="actions" id="actions"></div>
+    <div class="action-msg" id="action-msg"></div>
+    <button class="annuler" id="act-annuler">Annuler</button>
+  </section>
+
+  <!-- Confirmation -->
+  <section id="ecran-confirmation" class="ecran">
+    <svg class="coche" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="50" cy="50" r="45"/><path d="M30 52 L45 66 L72 37"/>
+    </svg>
+    <div class="conf-titre" id="conf-titre"></div>
+    <div class="conf-sous" id="conf-sous"></div>
+    <div class="conf-total" id="conf-total"></div>
+    <div class="barre" id="conf-barre"></div>
+  </section>
+</div>
+
+<!-- Espace gérant -->
+<div id="gerant" class="gerant" hidden>
+  <div id="g-login" class="g-login">
+    <form class="carte" id="form-g-login">
+      <div class="marque">Espace gérant</div>
+      <div class="filet"></div>
+      <h2 id="g-login-etab"></h2>
+      <input class="champ" id="g-email" type="email" placeholder="E-mail du compte" autocomplete="username" hidden>
+      <input class="champ" id="g-mdp" type="password" inputmode="numeric" placeholder="Code gérant" autocomplete="current-password" required style="text-align:center;font-size:30px;letter-spacing:.4em;height:70px">
+      <label class="note" style="display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:19px;cursor:pointer"><input type="checkbox" id="g-rester" style="width:22px;height:22px;accent-color:var(--or)">Rester connecté sur cet appareil</label>
+      <button class="btn-or" id="g-login-btn" type="submit">Se connecter</button>
+      <p class="erreur" id="g-erreur"></p>
+      <button class="btn-lien" type="button" id="g-autre">Se connecter avec un autre compte</button>
+      <p class="note" style="font-size:16px">Sur la tablette du comptoir, laissez la case décochée : déconnexion automatique après 5 minutes sans activité.</p>
+      <button class="btn-lien seul-kiosque" type="button" id="g-annuler-login">Retour au kiosque</button>
+    </form>
+  </div>
+  <div id="g-panneau" class="g-panneau" hidden>
+    <aside class="g-menu">
+      <div class="g-marque" id="g-nom"></div>
+      <div class="g-sous">Espace gérant</div>
+      <nav id="g-nav">
+        <button class="g-onglet" data-onglet="presence">Qui est là</button>
+        <button class="g-onglet" data-onglet="planning">Planning</button>
+        <button class="g-onglet" data-onglet="pointages">Pointages</button>
+        <button class="g-onglet" data-onglet="salaries">Salariés</button>
+        <button class="g-onglet" data-onglet="export">Export</button>
+        <button class="g-onglet" data-onglet="appareils">Appareils<span class="badge" id="g-badge" hidden>0</span></button>
+        <button class="g-onglet" data-onglet="reglages">Réglages</button>
+      </nav>
+      <div class="g-bas">
+        <button class="btn" id="g-deco">Déconnexion</button>
+        <button class="btn or seul-kiosque" id="g-retour">Retour au kiosque</button>
+      </div>
+    </aside>
+    <main class="g-contenu" id="g-contenu"></main>
+  </div>
+  <div id="g-modal" hidden><div class="modal" id="g-modal-corps"></div></div>
+</div>
+
+<div id="visionneuse" hidden><img id="vis-img" alt=""><p id="vis-legende"></p></div>
+<div id="toast"></div>
+<div id="flash"></div>
+<video id="video" playsinline muted autoplay></video>
+
+<script>
+'use strict';
+/* =========================================================
+   CONFIG — à remplir
+   ========================================================= */
+const CONFIG = {
+  // Collez ici le bloc donné par Firebase (Paramètres du projet > Vos applications > Web)
+  firebaseConfig: {
+    apiKey: "AIzaSyB3dozqK6m5L6Dc7ocoMq13CK-jJRtViUU",
+    authDomain: "pointeuse-viscap.firebaseapp.com",
+    databaseURL: "https://pointeuse-viscap-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "pointeuse-viscap",
+    storageBucket: "pointeuse-viscap.firebasestorage.app",
+    messagingSenderId: "545591503086",
+    appId: "1:545591503086:web:98bdca168864ac39236bff"
+  },
+  ETABLISSEMENT_PAR_DEFAUT: "casa-di-mamabella",   // identifiant (sans espaces ni accents)
+  EMAIL_GERANT: "contact@casadimamabella.com",      // compte gérant : il suffit de taper le code
+  NOM_PAR_DEFAUT: "Casa di Mamabella",              // nom affiché (modifiable dans Réglages)
+  DELAI_SAISIE_PIN: 10000,      // ms sans toucher pendant la saisie → retour accueil
+  DELAI_CHOIX_ACTION: 15000,    // ms sans choisir d'action → retour accueil
+  DUREE_CONFIRMATION: 3000,     // ms d'affichage de l'écran vert
+  ESSAIS_MAX: 5,                // codes faux d'affilée avant blocage
+  DUREE_BLOCAGE: 30000,         // ms de blocage
+  ANTI_DOUBLON: 60000,          // ms minimum entre deux pointages identiques
+  CONSERVATION_PHOTOS_JOURS: 30,
+  PHOTO_LARGEUR: 320,
+  PHOTO_QUALITE: 0.5
+};
+
+/* =========================================================
+   Paramètres d'URL et outils
+   ========================================================= */
+const PARAMS = new URLSearchParams(location.search);
+const ETAB = (PARAMS.get('e') || CONFIG.ETABLISSEMENT_PAR_DEFAUT).toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+const MODE_GERANT = PARAMS.has('gerant') || window.FORCE_GERANT === true;
+// L'espace gérant a sa propre application (dossier gerant/) : on y redirige l'ancien lien ?gerant
+if (PARAMS.has('gerant') && !window.FORCE_GERANT && location.protocol === 'https:') { PARAMS.delete('gerant'); location.replace('gerant/' + (PARAMS.toString() ? '?' + PARAMS : '')); }
+const DEMO = PARAMS.has('demo') || !CONFIG.firebaseConfig.apiKey;
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const K = k => 'pt_' + ETAB + '_' + k;
+const LS = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const pad2 = n => String(n).padStart(2, '0');
+const cleDate = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+const jourDecale = (n, base = new Date()) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + n);
+const heure = ts => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+const dureeTxt = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ' h ' + pad2(m % 60); };
+const dureeCsv = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + ':' + pad2(m % 60); };
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const majuscule = s => s.charAt(0).toUpperCase() + s.slice(1);
+const dateLongue = d => majuscule(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+function avecDelai(promesse, ms) {
+  return Promise.race([promesse, new Promise((_, rej) => setTimeout(() => rej(new Error('delai')), ms))]);
+}
+function vibrer(ms = 12) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); }
+function initiale(s) { return (s && s.prenom ? s.prenom.trim().charAt(0) : '?').toUpperCase(); }
+function nomComplet(s) { return s ? (s.prenom + (s.nom ? ' ' + s.nom : '')) : 'Salarié supprimé'; }
+
+const ICONES = {
+  arrivee: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>',
+  debut_pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>',
+  fin_pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7 4 20 12 7 20 7 4"/></svg>',
+  depart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>'
+};
+const TYPES = {
+  arrivee:     { label: 'Arrivée',     couleur: 'var(--vert)' },
+  debut_pause: { label: 'Début pause', couleur: 'var(--orange)' },
+  fin_pause:   { label: 'Fin pause',   couleur: 'var(--bleu)' },
+  depart:      { label: 'Départ',      couleur: 'var(--rouge)' }
+};
+const ORDRE_TYPES = ['arrivee', 'debut_pause', 'fin_pause', 'depart'];
+const POSSIBLES = { absent: ['arrivee'], present: ['debut_pause', 'depart'], pause: ['fin_pause'] };
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const lundiDe = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return jourDecale(-((x.getDay() + 6) % 7), x); };
+const dateDeCle = c => { const [y, m, d] = c.split('-').map(Number); return new Date(y, m - 1, d); };
+const indexJour = (d = new Date()) => (d.getDay() + 6) % 7;
+const mois = d => d.toLocaleDateString('fr-FR', { month: 'long' });
+const minutesDe = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
+function dureeCreneau(c) { let m = minutesDe(c.f) - minutesDe(c.d); if (m <= 0) m += 1440; return m; }
+function listeCreneaux(v) { return Array.isArray(v) ? v.filter(c => c && c.d && c.f) : (v && typeof v === 'object' ? Object.values(v).filter(c => c && c.d && c.f) : []); }
+function creneauxTxt(v) { return listeCreneaux(v).map(c => c.d + ' – ' + c.f).join(' · '); }
+function libelleSemaine(cle) {
+  const l = dateDeCle(cle), dm = jourDecale(6, l);
+  return 'Semaine du ' + l.getDate() + (l.getMonth() !== dm.getMonth() ? ' ' + mois(l) : '') + ' au ' + dm.getDate() + ' ' + mois(dm) + ' ' + dm.getFullYear();
+}
+const COULEURS = ['#C9A86A', '#3A7BD5', '#2E9E5B', '#E08A2E', '#9B6BCF', '#D2453F', '#2BA8A0', '#C46A8F'];
+
+/* =========================================================
+   STOCKAGE — même interface pour Firebase et pour la démo
+   ========================================================= */
+class FirebaseStore {
+  constructor(nomApp, persistance) {
+    this.app = firebase.initializeApp(CONFIG.firebaseConfig, nomApp);
+    this.auth = this.app.auth();
+    this.db = this.app.database();
+    this.persistance = persistance; // 'local' | 'session' | 'none'
+    this.racine = 'etablissements/' + ETAB;
+  }
+  ref(p) { return this.db.ref(this.racine + (p ? '/' + p : '')); }
+  async connexion(email, mdp) {
+    await this.auth.setPersistence(firebase.auth.Auth.Persistence[this.persistance.toUpperCase()]);
+    return this.auth.signInWithEmailAndPassword(email, mdp);
+  }
+  deconnexion() { return this.auth.signOut(); }
+  surAuth(cb) { return this.auth.onAuthStateChanged(cb); }
+  uid() { return this.auth.currentUser ? this.auth.currentUser.uid : null; }
+  email() { return this.auth.currentUser ? this.auth.currentUser.email : ''; }
+  async lireRole() {
+    const cle = K('role_' + this.uid());
+    try { const v = await avecDelai(this.lire('membres/' + this.uid()), 7000); LS.set(cle, v); return v; }
+    catch (e) { return LS.get(cle, null); }
+  }
+  async membresVide() { return !(await avecDelai(this.lire('membres'), 8000)); }
+  revendiquerGerant() { return this.ecrire('membres/' + this.uid(), 'gerant'); }
+  demanderAcces() { return this.ecrire('demandes/' + this.uid(), { email: this.email(), ts: Date.now() }); }
+  ecouter(p, cb) {
+    const r = this.ref(p);
+    const f = s => cb(s.val());
+    r.on('value', f, err => console.warn('Lecture refusée :', p, err && err.code));
+    return () => r.off('value', f);
+  }
+  async lire(p) { const s = await this.ref(p).get(); return s.val(); }
+  ecrire(p, v) { return this.ref(p).set(v); }
+  maj(p, o) { return this.ref(p).update(o); }
+  supprimer(p) { return this.ref(p).remove(); }
+  async plage(p, a, b) { const s = await this.ref(p).orderByKey().startAt(a).endAt(b).get(); return s.val() || {}; }
+  nouvelleCle() { return this.ref('pointages').push().key; }
+  surConnexion(cb) { this.db.ref('.info/connected').on('value', s => cb(!!s.val())); }
+  surDecalage(cb) { this.db.ref('.info/serverTimeOffset').on('value', s => cb(Number(s.val()) || 0)); }
+}
+
+class LocalStore {   // MODE DÉMO : données sur cet appareil uniquement
+  constructor() { this.cle = K('demo_db'); this.data = LS.get(this.cle, {}); this.ecouteurs = []; }
+  _cles(p) { return String(p || '').split('/').filter(Boolean); }
+  _get(p) { return this._cles(p).reduce((o, k) => (o == null ? undefined : o[k]), this.data); }
+  _set(p, v) {
+    const ks = this._cles(p); let o = this.data;
+    for (let i = 0; i < ks.length - 1; i++) { if (typeof o[ks[i]] !== 'object' || o[ks[i]] === null) o[ks[i]] = {}; o = o[ks[i]]; }
+    if (v === null || v === undefined) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = JSON.parse(JSON.stringify(v));
+  }
+  _commit(chemins) {
+    if (!LS.set(this.cle, this.data)) toast('Mémoire de la démo pleine');
+    const val = p => { const v = this._get(p); return v === undefined ? null : JSON.parse(JSON.stringify(v)); };
+    this.ecouteurs.forEach(l => {
+      if (chemins.some(c => (c + '/').startsWith(l.p + '/') || (l.p + '/').startsWith(c + '/'))) setTimeout(() => l.cb(val(l.p)));
+    });
+  }
+  initDemo() {
+    if (!this._get('salaries')) {
+      this._set('salaries', {
+        s1: { prenom: 'Sarah', nom: 'Benali', pin: '1234', couleur: '#C9A86A', actif: true },
+        s2: { prenom: 'Karim', nom: 'Haddad', pin: '2345', couleur: '#3A7BD5', actif: true },
+        s3: { prenom: 'Lina', nom: 'Moreau', pin: '3456', couleur: '#2E9E5B', actif: true },
+        s4: { prenom: 'Youssef', nom: 'Amrani', pin: '4567', couleur: '#E08A2E', actif: true }
+      });
+      this._set('config', { nom: CONFIG.NOM_PAR_DEFAUT, photo: true });
+      this._commit(['salaries', 'config']);
+    }
+  }
+  connexion() { return Promise.resolve(); }
+  deconnexion() { return Promise.resolve(); }
+  surAuth(cb) { setTimeout(() => cb({ uid: 'demo' })); return () => {}; }
+  uid() { return 'demo'; }
+  email() { return 'demo'; }
+  lireRole() { return Promise.resolve('gerant'); }
+  membresVide() { return Promise.resolve(false); }
+  revendiquerGerant() { return Promise.resolve(); }
+  demanderAcces() { return Promise.resolve(); }
+  ecouter(p, cb) {
+    const l = { p: this._cles(p).join('/'), cb }; this.ecouteurs.push(l);
+    setTimeout(() => { const v = this._get(p); cb(v === undefined ? null : JSON.parse(JSON.stringify(v))); });
+    return () => { this.ecouteurs = this.ecouteurs.filter(x => x !== l); };
+  }
+  lire(p) { const v = this._get(p); return Promise.resolve(v === undefined ? null : JSON.parse(JSON.stringify(v))); }
+  ecrire(p, v) { this._set(p, v); this._commit([this._cles(p).join('/')]); return Promise.resolve(); }
+  maj(p, o) {
+    const base = this._cles(p).join('/'); const ch = [];
+    for (const k in o) { const c = (base ? base + '/' : '') + k; this._set(c, o[k]); ch.push(this._cles(c).join('/')); }
+    this._commit(ch); return Promise.resolve();
+  }
+  supprimer(p) { return this.ecrire(p, null); }
+  plage(p, a, b) {
+    const o = this._get(p) || {}; const r = {};
+    Object.keys(o).sort().forEach(k => { if (k >= a && k <= b) r[k] = JSON.parse(JSON.stringify(o[k])); });
+    return Promise.resolve(r);
+  }
+  nouvelleCle() { return genId(); }
+  surConnexion(cb) { cb(true); }
+  surDecalage(cb) { cb(0); }
+}
+
+/* =========================================================
+   CALCULS (états, heures travaillées)
+   ========================================================= */
+function evenementsSalarie(id, jours, file) {
+  const vus = new Set(), res = [];
+  const ajouter = (pid, p) => { if (!p || vus.has(pid) || p.salarieId !== id) return; vus.add(pid); res.push(Object.assign({ pid }, p)); };
+  for (const d in jours) { const j = jours[d] || {}; for (const pid in j) ajouter(pid, j[pid]); }
+  (file || []).forEach(it => ajouter(it.pid, it.data));
+  return res.sort((a, b) => a.ts - b.ts);
+}
+function etatDepuis(evts) {
+  const recents = evts.filter(e => Date.now() - e.ts < 18 * 3600e3);
+  const der = recents[recents.length - 1];
+  if (!der || der.type === 'depart') return 'absent';
+  return der.type === 'debut_pause' ? 'pause' : 'present';
+}
+// Regroupe les pointages d'UN salarié (triés) en services : arrivée → départ, pauses déduites
+function calculerSessions(evts, maintenant) {
+  const sessions = []; let s = null;
+  const nouvelle = (ts, anomalie) => { s = { date: cleDate(new Date(ts)), debut: null, fin: null, pauses: [], pauseDebut: null, anomalie: anomalie || '', nb: 0 }; sessions.push(s); };
+  for (const e of evts) {
+    if (e.type === 'arrivee') {
+      if (s && !s.fin && s.debut) s.anomalie = 'Départ non pointé';
+      nouvelle(e.ts); s.debut = e.ts; s.nb++; continue;
+    }
+    if (!s || s.fin) nouvelle(e.ts, 'Arrivée non pointée');
+    s.nb++;
+    if (e.type === 'debut_pause') { if (s.pauseDebut == null) s.pauseDebut = e.ts; }
+    else if (e.type === 'fin_pause') { if (s.pauseDebut != null) { s.pauses.push([s.pauseDebut, e.ts]); s.pauseDebut = null; } }
+    else if (e.type === 'depart') { s.fin = e.ts; if (s.pauseDebut != null) { s.pauses.push([s.pauseDebut, e.ts]); s.pauseDebut = null; } }
+  }
+  sessions.forEach((x, i) => {
+    let fin = x.fin; x.enCours = false;
+    if (!fin && x.debut && i === sessions.length - 1 && maintenant && maintenant - x.debut < 18 * 3600e3) { fin = maintenant; x.enCours = true; }
+    let pause = x.pauses.reduce((a, [d, f]) => a + (f - d), 0);
+    if (x.pauseDebut != null && fin) pause += Math.max(0, fin - x.pauseDebut);
+    x.pauseMs = pause;
+    x.travail = (x.debut && fin) ? Math.max(0, fin - x.debut - pause) : null;
+    if (!x.fin && !x.enCours && x.debut && !x.anomalie) x.anomalie = 'Départ non pointé';
+  });
+  return sessions;
+}
+function totalDuJour(evts, date, maintenant) {
+  return calculerSessions(evts, maintenant).filter(x => x.date === date).reduce((a, x) => a + (x.travail || 0), 0);
+}
+
+/* =========================================================
+   KIOSQUE
+   ========================================================= */
+let store = null;
+let kiosqueLance = false;
+let config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, LS.get(K('config'), {}));
+let salaries = LS.get(K('salaries'), {});
+let pointagesJours = {};
+let planningSemaine = LS.get(K('planning'), {});
+let fileAttente = LS.get(K('file'), []);
+let enLigne = navigator.onLine;
+// Décalage entre l'horloge de la tablette et l'heure du serveur (protège contre une tablette mal réglée)
+let decalage = Number(LS.get(K('decalage'), 0)) || 0;
+const maintenant = () => Date.now() + decalage;
+let jourCourant = cleDate(new Date());
+let desabosJours = [];
+let minuteur = null;
+let saisie = '', essais = 0, bloqueJusqu = 0;
+let salarieCourant = null, pointageEnCours = false;
+
+function afficher(nom) {
+  $$('.ecran').forEach(e => e.classList.toggle('actif', e.id === 'ecran-' + nom));
+}
+function appliquerConfig() {
+  $('#nom-etab-txt').textContent = config.nom || CONFIG.NOM_PAR_DEFAUT;
+  const logo = $('#logo-etab');
+  if (config.logo) { logo.src = config.logo; logo.hidden = false; } else { logo.hidden = true; logo.removeAttribute('src'); }
+  $('#mention-photo').textContent = config.photo === false ? 'Pointage sécurisé par code personnel'
+    : 'Une photo est prise à chaque pointage · Conservation ' + CONFIG.CONSERVATION_PHOTOS_JOURS + ' jours';
+  document.title = (MODE_GERANT ? 'Gérant · ' : 'Pointeuse · ') + (config.nom || CONFIG.NOM_PAR_DEFAUT);
+}
+function majHorloge() {
+  const d = new Date(maintenant());
+  $('#h-h').textContent = pad2(d.getHours());
+  $('#h-m').textContent = pad2(d.getMinutes());
+  $('#date-jour').textContent = dateLongue(d);
+}
+function majStatut() {
+  const el = $('#statut'); const n = fileAttente.length;
+  if (DEMO) { el.className = 'statut demo'; el.textContent = 'Mode démo'; return; }
+  const fuseau = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+  if (fuseau && fuseau !== 'Europe/Paris') { el.className = 'statut hors-ligne'; el.textContent = 'Fuseau horaire de la tablette à régler sur Paris'; return; }
+  if (Math.abs(decalage) > 120000) { el.className = 'statut hors-ligne'; el.textContent = 'Horloge de la tablette déréglée (heure corrigée)'; return; }
+  el.className = 'statut ' + (enLigne ? 'en-ligne' : 'hors-ligne');
+  el.textContent = (enLigne ? 'En ligne' : 'Hors ligne') + (n ? ' · ' + n + ' en attente' : '');
+}
+
+function lancerKiosque() {
+  if (kiosqueLance) return;
+  kiosqueLance = true;
+  store.ecouter('config', v => { config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); LS.set(K('config'), config); appliquerConfig(); });
+  store.ecouter('salaries', v => { salaries = v || {}; LS.set(K('salaries'), salaries); });
+  abonnerJours();
+  store.surConnexion(ok => { enLigne = ok; majStatut(); if (ok) viderFile(); });
+  store.surDecalage(ms => { decalage = ms; LS.set(K('decalage'), ms); majStatut(); });
+  setInterval(() => {
+    viderFile();
+    const j = cleDate(new Date());
+    if (j !== jourCourant) { jourCourant = j; abonnerJours(); }
+  }, 20000);
+  majStatut();
+  viderFile();
+  retourAccueil();
+  verrouEcran();
+}
+function abonnerJours() {
+  desabosJours.forEach(f => f()); desabosJours = [];
+  const dates = [cleDate(jourDecale(-1)), cleDate(new Date())];
+  pointagesJours = {};
+  dates.forEach(d => {
+    pointagesJours[d] = LS.get(K('j_' + d), {});
+    desabosJours.push(store.ecouter('pointages/' + d, v => { pointagesJours[d] = v || {}; LS.set(K('j_' + d), pointagesJours[d]); }));
+  });
+  desabosJours.push(store.ecouter('planning/' + cleDate(lundiDe()), v => { planningSemaine = v || {}; LS.set(K('planning'), planningSemaine); }));
+  try { Object.keys(localStorage).filter(k => k.startsWith(K('j_')) && !dates.some(d => k === K('j_' + d))).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+}
+
+// ----- Minuteur d'inactivité -----
+function armer(ms, fn) { clearTimeout(minuteur); minuteur = setTimeout(fn, ms); }
+function retourAccueil() {
+  clearTimeout(minuteur);
+  saisie = ''; salarieCourant = null; pointageEnCours = false;
+  fermerCamera();
+  majPoints(); $('#pin-msg').textContent = '';
+  afficher('accueil');
+}
+
+// ----- Pavé numérique -----
+function construirePave() {
+  const touches = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
+  $('#pave').innerHTML = touches.map(t => {
+    if (t === 'del') return '<button class="touche sec" data-t="del" aria-label="Effacer">Effacer</button>';
+    if (t === 'ok') return '<button class="touche sec ok" data-t="ok" aria-label="Valider">Valider</button>';
+    return '<button class="touche" data-t="' + t + '">' + t + '</button>';
+  }).join('');
+  $('#pave').addEventListener('pointerdown', e => {
+    const b = e.target.closest('.touche'); if (!b) return;
+    e.preventDefault();
+    b.classList.add('presse'); setTimeout(() => b.classList.remove('presse'), 120);
+    touche(b.dataset.t);
+  });
+}
+function majPoints() { $$('#points i').forEach((p, i) => p.classList.toggle('plein', i < saisie.length)); }
+function touche(t) {
+  if (Date.now() < bloqueJusqu || !$('#ecran-accueil').classList.contains('actif')) return;
+  vibrer();
+  $('#pin-msg').textContent = '';
+  if (t === 'del') saisie = saisie.slice(0, -1);
+  else if (t === 'ok') { if (saisie.length === 4) return validerPin(); }
+  else if (saisie.length < 4) saisie += t;
+  majPoints();
+  if (saisie.length) armer(CONFIG.DELAI_SAISIE_PIN, retourAccueil); else clearTimeout(minuteur);
+  if (saisie.length === 4) setTimeout(validerPin, 140);
+}
+function validerPin() {
+  if (saisie.length !== 4) return;
+  const code = saisie;
+  const trouve = Object.entries(salaries).find(([, s]) => s && s.actif !== false && String(s.pin) === code);
+  if (!trouve) {
+    essais++;
+    const pts = $('#points');
+    pts.classList.add('erreur', 'tremble'); vibrer(160);
+    $('#pin-msg').textContent = 'Code inconnu';
+    setTimeout(() => { pts.classList.remove('erreur', 'tremble'); saisie = ''; majPoints(); }, 600);
+    if (essais >= CONFIG.ESSAIS_MAX) bloquer();
+    return;
+  }
+  essais = 0; saisie = ''; majPoints();
+  ouvrirAction(trouve[0], trouve[1]);
+}
+function bloquer() {
+  essais = 0;
+  bloqueJusqu = Date.now() + CONFIG.DUREE_BLOCAGE;
+  const bl = $('#blocage'); bl.hidden = false;
+  const tic = () => {
+    const reste = Math.ceil((bloqueJusqu - Date.now()) / 1000);
+    if (reste <= 0) { bl.hidden = true; $('#pin-msg').textContent = ''; return; }
+    $('#blocage-compte').textContent = reste; setTimeout(tic, 250);
+  };
+  tic();
+}
+
+// ----- Choix de l'action -----
+function ouvrirAction(id, s) {
+  salarieCourant = { id, s };
+  const evts = evenementsSalarie(id, pointagesJours, fileAttente);
+  const etat = etatDepuis(evts);
+  const der = evts[evts.length - 1];
+  $('#act-avatar').textContent = initiale(s);
+  $('#act-avatar').style.background = s.couleur || 'var(--or)';
+  $('#act-nom').textContent = 'Bonjour ' + s.prenom;
+  $('#act-dernier').textContent = der && Date.now() - der.ts < 18 * 3600e3
+    ? 'Dernier pointage : ' + TYPES[der.type].label + ' à ' + heure(der.ts) + (cleDate(new Date(der.ts)) !== cleDate(new Date()) ? ' (hier)' : '')
+    : 'Aucun pointage aujourd’hui';
+  const prevu = creneauxTxt((planningSemaine[id] || {})[indexJour()]);
+  $('#act-prevu').textContent = prevu ? 'Planning du jour : ' + prevu : '';
+  $('#action-msg').textContent = '';
+  $('#actions').innerHTML = ORDRE_TYPES.map(t =>
+    '<button class="btn-action a-' + t + '" data-type="' + t + '"' + (POSSIBLES[etat].includes(t) ? '' : ' disabled') + '>' + ICONES[t] + '<span>' + TYPES[t].label + '</span></button>'
+  ).join('');
+  afficher('action');
+  armer(CONFIG.DELAI_CHOIX_ACTION, retourAccueil);
+  if (config.photo !== false) ouvrirCamera();
+}
+
+// ----- Caméra (photo de preuve, sans aucune analyse du visage) -----
+let flux = null, cameraOuverteA = 0, cameraRefusee = false;
+async function ouvrirCamera() {
+  if (flux || cameraRefusee || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    if (!salarieCourant) { fermerCamera(); return; }
+    const v = $('#video'); v.srcObject = flux; cameraOuverteA = Date.now();
+    await v.play().catch(() => {});
+  } catch (e) {
+    flux = null;
+    if (e && (e.name === 'NotAllowedError' || e.name === 'NotFoundError')) cameraRefusee = true;
+  }
+}
+function fermerCamera() {
+  if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; }
+  const v = $('#video'); v.srcObject = null;
+}
+async function capturerPhoto() {
+  const v = $('#video'); const debut = Date.now();
+  while (flux && (v.readyState < 2 || Date.now() - cameraOuverteA < 700) && Date.now() - debut < 1800) await attendre(80);
+  if (!flux || v.readyState < 2 || !v.videoWidth) return null;
+  const w = CONFIG.PHOTO_LARGEUR, h = Math.round(w * v.videoHeight / v.videoWidth);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(v, 0, 0, w, h);
+  const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  try { return c.toDataURL('image/jpeg', CONFIG.PHOTO_QUALITE); } catch (e) { return null; }
+}
+
+// ----- Enregistrement d'un pointage -----
+async function pointer(type) {
+  if (!salarieCourant || pointageEnCours) return;
+  const { id, s } = salarieCourant;
+  const evts = evenementsSalarie(id, pointagesJours, fileAttente);
+  const der = evts[evts.length - 1];
+  if (der && der.type === type && maintenant() - der.ts < CONFIG.ANTI_DOUBLON) {
+    $('#action-msg').textContent = 'Déjà enregistré il y a moins d’une minute';
+    return;
+  }
+  pointageEnCours = true;
+  clearTimeout(minuteur);
+  vibrer(30);
+  const photo = config.photo !== false ? await capturerPhoto() : null;
+  fermerCamera();
+  const ts = maintenant();
+  const item = {
+    pid: store.nouvelleCle(),
+    date: cleDate(new Date(ts)),
+    data: { salarieId: id, type, ts, photo: !!photo, appareil: store.uid() || 'inconnu' },
+    photo, ok1: false, ok2: !photo
+  };
+  fileAttente.push(item);
+  if (!sauverFile()) { item.photo = null; item.ok2 = true; sauverFile(); }
+  majStatut();
+  viderFile();
+  confirmer(s, type, ts, evenementsSalarie(id, pointagesJours, fileAttente));
+}
+function sauverFile() { return LS.set(K('file'), fileAttente); }
+
+// Envoie les pointages en attente vers Firebase (rejoue tout ce qui a été fait hors ligne)
+let envoiEnCours = false;
+async function viderFile() {
+  if (envoiEnCours || !store || !fileAttente.length) return;
+  envoiEnCours = true;
+  try {
+    for (const it of fileAttente.slice()) {
+      try {
+        if (!it.ok1) { await ecrireUneFois('pointages/' + it.date + '/' + it.pid, it.data); it.ok1 = true; sauverFile(); }
+        if (!it.ok2) { await ecrireUneFois('photos/' + it.date + '/' + it.pid, it.photo); it.ok2 = true; }
+        fileAttente = fileAttente.filter(x => x.pid !== it.pid); sauverFile();
+      } catch (e) { break; }
+    }
+  } finally { envoiEnCours = false; majStatut(); }
+}
+async function ecrireUneFois(chemin, valeur) {
+  try { await avecDelai(store.ecrire(chemin, valeur), 9000); }
+  catch (e) {
+    // Refusé car déjà présent (écriture faite lors d'un essai précédent) → considéré comme envoyé
+    if (e && /permission/i.test(e.code || e.message || '')) { const ex = await avecDelai(store.lire(chemin), 9000).catch(() => null); if (ex) return; }
+    throw e;
+  }
+}
+
+// ----- Confirmation -----
+function confirmer(s, type, ts, evts) {
+  const h = new Date(ts).getHours();
+  const textes = {
+    arrivee:     ['Bonjour ' + s.prenom, 'Arrivée enregistrée à ' + heure(ts), 'var(--vert)'],
+    debut_pause: ['Bonne pause ' + s.prenom, 'Début de pause à ' + heure(ts), 'var(--orange)'],
+    fin_pause:   ['Bon retour ' + s.prenom, 'Fin de pause à ' + heure(ts), 'var(--bleu)'],
+    depart:      [(h >= 17 || h < 4 ? 'Bonne soirée ' : 'Bonne journée ') + s.prenom, 'Départ à ' + heure(ts), 'var(--rouge)']
+  }[type];
+  $('#conf-titre').textContent = textes[0];
+  $('#conf-sous').textContent = textes[1];
+  $('#ecran-confirmation').style.background = textes[2];
+  let total = '';
+  if (type === 'depart') {
+    const t = totalDuJour(evts, cleDate(new Date(ts)), ts);
+    if (t >= 60000) total = 'Total aujourd’hui : ' + dureeTxt(t);
+  }
+  $('#conf-total').textContent = total;
+  const barre = $('#conf-barre'); barre.classList.remove('go'); void barre.offsetWidth;
+  afficher('confirmation');
+  requestAnimationFrame(() => barre.classList.add('go'));
+  armer(CONFIG.DUREE_CONFIRMATION, retourAccueil);
+}
+
+// ----- Écran toujours allumé -----
+let verrou = null;
+async function verrouEcran() { try { if ('wakeLock' in navigator) verrou = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && kiosqueLance) verrouEcran(); });
+
+/* =========================================================
+   CONNEXION DE LA TABLETTE
+   ========================================================= */
+function messageErreurAuth(e) {
+  const c = (e && e.code) || '';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)) return 'E-mail ou mot de passe incorrect';
+  if (/network/.test(c)) return 'Pas de connexion Internet';
+  if (/too-many/.test(c)) return 'Trop d’essais, réessayez dans quelques minutes';
+  return 'Connexion impossible (' + (c || 'erreur') + ')';
+}
+async function entrerTablette() {
+  afficher('chargement');
+  $('#chargement-msg').textContent = '';
+  const role = await store.lireRole();
+  if (role) return lancerKiosque();
+  try { await store.demanderAcces(); } catch (e) {}
+  let vide = false; try { vide = await store.membresVide(); } catch (e) {}
+  $('#attente-code').textContent = (store.uid() || '').slice(0, 6).toUpperCase();
+  $('#attente-email').textContent = store.email();
+  $('#attente-aide').textContent = vide
+    ? 'Première installation : ouvrez l’espace gérant et connectez-vous avec le compte gérant, puis validez cette tablette dans « Appareils ».'
+    : 'Le gérant valide la tablette dans Espace gérant › Appareils.';
+  afficher('attente');
+  let off = null;
+  off = store.ecouter('membres/' + store.uid(), v => {
+    if (!v) return;
+    LS.set(K('role_' + store.uid()), v);
+    setTimeout(() => off && off());
+    if (!kiosqueLance) lancerKiosque();
+  });
+}
+
+/* =========================================================
+   ESPACE GÉRANT
+   ========================================================= */
+const G = { store: null, pleinePage: false, ouvert: false, authBranche: false, onglet: 'presence',
+  salaries: {}, config: {}, jours: {}, demandes: {}, appareils: {}, membres: {}, desabos: [], horloge: null,
+  datePointages: null, editSal: null, exportDu: null, exportAu: null };
+
+function ouvrirGerant(pleinePage) {
+  G.pleinePage = pleinePage;
+  $('#gerant').hidden = false;
+  $$('.seul-kiosque').forEach(e => e.hidden = pleinePage);
+  $('#g-login-etab').textContent = config.nom || CONFIG.NOM_PAR_DEFAUT;
+  if (DEMO) { G.store = store; return panneauGerant(); }
+  if (!G.store) G.store = new FirebaseStore('gerant', pleinePage ? 'local' : 'none');
+  if (!G.authBranche) {
+    G.authBranche = true;
+    G.store.surAuth(u => { if ($('#gerant').hidden) return; if (u) verifierGerant(); else { G.ouvert = false; afficherLoginGerant(); } });
+  } else if (G.store.uid()) verifierGerant(); else afficherLoginGerant();
+}
+function afficherLoginGerant() {
+  $('#g-login').hidden = false; $('#g-panneau').hidden = true;
+  $('#g-rester').checked = LS.get('pt_gerant_rester', true) === true;
+  $('#g-rester').closest('label').hidden = !G.pleinePage;
+  $('#g-mdp').value = ''; $('#g-login-btn').disabled = false;
+}
+async function verifierGerant() {
+  const s = G.store; let role = null;
+  try { role = await avecDelai(s.lire('membres/' + s.uid()), 8000); LS.set(K('role_' + s.uid()), role); }
+  catch (e) { role = LS.get(K('role_' + s.uid()), null); }
+  if (role !== 'gerant') {
+    let vide = false; try { vide = await s.membresVide(); } catch (e) {}
+    if (vide) {   // Tout premier compte connecté = gérant de l'établissement
+      try {
+        await s.revendiquerGerant();
+        await s.ecrire('appareils/' + s.uid(), { email: s.email(), role: 'gerant', ts: Date.now() });
+        role = 'gerant'; toast('Compte gérant activé pour cet établissement');
+      } catch (e) { console.warn(e); }
+    }
+  }
+  if (role !== 'gerant') {
+    try { await s.ecrire('demandes/' + s.uid(), { email: s.email(), ts: Date.now(), type: 'responsable' }); } catch (e) {}
+    afficherLoginGerant();
+    $('#g-erreur').textContent = 'Accès demandé : le gérant doit valider ce compte comme « Responsable » dans Appareils.';
+    s.deconnexion();
+    return;
+  }
+  panneauGerant();
+}
+function panneauGerant() {
+  if (G.ouvert) return;
+  G.ouvert = true;
+  $('#g-login').hidden = true; $('#g-panneau').hidden = false;
+  const s = G.store;
+  const ab = (p, f) => G.desabos.push(s.ecouter(p, f));
+  ab('config', v => { if (!DEMO && (!v || !v.nom)) s.maj('config', { nom: CONFIG.NOM_PAR_DEFAUT }).catch(() => {}); G.config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); $('#g-nom').textContent = G.config.nom; rafraichir(['presence', 'reglages']); });
+  ab('salaries', v => { G.salaries = v || {}; rafraichir(['presence', 'salaries']); });
+  G.jours = {};
+  [cleDate(jourDecale(-1)), cleDate(new Date())].forEach(d => ab('pointages/' + d, v => { G.jours[d] = v || {}; rafraichir(['presence']); }));
+  if (!DEMO) {
+    ab('demandes', v => { G.demandes = v || {}; majBadge(); rafraichir(['appareils']); });
+    ab('membres', v => { G.membres = v || {}; majBadge(); rafraichir(['appareils']); });
+    ab('appareils', v => { G.appareils = v || {}; rafraichir(['appareils']); });
+  }
+  ab('planning/' + cleDate(lundiDe()), v => { G.planAuj = v || {}; rafraichir(['presence']); });
+  G.desabos.push(() => { (G.plDesabos || []).forEach(f => f()); G.plDesabos = []; G.plSem = null; G.prive = undefined; });
+  G.horloge = setInterval(() => rafraichir(['presence']), 60000);
+  armerInactiviteGerant();
+  setTimeout(purgerPhotosAuto, 1500);
+  ouvrirOnglet(G.onglet);
+}
+// Sans « Rester connecté » (ou depuis la tablette en mode kiosque) : déconnexion après 5 min sans activité
+let minuteurGerant = null;
+function armerInactiviteGerant() {
+  clearTimeout(minuteurGerant);
+  if (DEMO || !G.ouvert) return;
+  if (G.pleinePage && LS.get('pt_gerant_rester', true) === true) return;
+  minuteurGerant = setTimeout(() => { toast('Déconnecté après 5 minutes d\u2019inactivité'); deconnexionGerant(); }, 5 * 60000);
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (G.ouvert) armerInactiviteGerant(); }, true));
+async function fermerGerant() {
+  G.desabos.forEach(f => f()); G.desabos = []; clearInterval(G.horloge); G.ouvert = false;
+  if (!DEMO && !G.pleinePage && G.store) await G.store.deconnexion().catch(() => {});
+  $('#gerant').hidden = true;
+  if (kiosqueLance) retourAccueil();
+}
+async function deconnexionGerant() {
+  if (DEMO) { if (G.pleinePage) return toast('Mode démo : pas de compte'); return fermerGerant(); }
+  if (!G.pleinePage) return fermerGerant();
+  G.desabos.forEach(f => f()); G.desabos = []; clearInterval(G.horloge); G.ouvert = false;
+  await G.store.deconnexion();
+}
+function majBadge() {
+  const n = Object.keys(G.demandes).filter(uid => !G.membres[uid]).length;
+  const b = $('#g-badge'); b.hidden = !n; b.textContent = n;
+}
+function saisieActive() {
+  const a = document.activeElement;
+  return a && $('#g-contenu').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.type !== 'button';
+}
+function rafraichir(onglets) {
+  if (!G.ouvert || !onglets.includes(G.onglet)) return;
+  if ((G.onglet === 'salaries' || G.onglet === 'reglages') && saisieActive()) return;
+  if (!$('#g-modal').hidden) return;
+  ouvrirOnglet(G.onglet);
+}
+function ouvrirOnglet(nom) {
+  G.onglet = nom;
+  $$('.g-onglet').forEach(b => b.classList.toggle('actif', b.dataset.onglet === nom));
+  ({ presence: ongletPresence, planning: ongletPlanning, pointages: ongletPointages, salaries: ongletSalaries, export: ongletExport, appareils: ongletAppareils, reglages: ongletReglages })[nom]();
+}
+function listeSalaries(avecInactifs) {
+  return Object.entries(G.salaries).filter(([, s]) => s && (avecInactifs || s.actif !== false))
+    .sort((a, b) => (a[1].prenom || '').localeCompare(b[1].prenom || '', 'fr'));
+}
+function journal(action, details) {
+  return G.store.ecrire('journal/' + G.store.nouvelleCle(), { action, details, par: G.store.email() || 'gérant', ts: Date.now() }).catch(() => {});
+}
+
+// ----- Onglet : Qui est là -----
+function ongletPresence() {
+  const auj = cleDate(new Date());
+  const nb = { present: 0, pause: 0, absent: 0 };
+  const liste = listeSalaries(false);
+  const cartes = liste.map(([id, s]) => {
+    const ev = evenementsSalarie(id, G.jours);
+    const etat = etatDepuis(ev); nb[etat]++;
+    const der = ev[ev.length - 1];
+    const ses = calculerSessions(ev, Date.now());
+    const enCours = ses[ses.length - 1];
+    const tot = totalDuJour(ev, auj, Date.now());
+    let info = 'Pas encore pointé aujourd’hui';
+    if (etat === 'present') info = 'Arrivé(e) à ' + heure(enCours && enCours.debut ? enCours.debut : der.ts);
+    else if (etat === 'pause') info = 'En pause depuis ' + heure(der.ts);
+    else if (der && der.type === 'depart' && cleDate(new Date(der.ts)) === auj) info = 'Parti(e) à ' + heure(der.ts);
+    if (tot > 0) info += ' · ' + dureeTxt(tot);
+    const prevu = listeCreneaux(((G.planAuj || {})[id] || {})[indexJour()]);
+    if (prevu.length) {
+      info += ' · Prévu ' + creneauxTxt(prevu);
+      const pointeAuj = ev.some(e => cleDate(new Date(e.ts)) === auj);
+      const n = new Date(); const mn = n.getHours() * 60 + n.getMinutes();
+      if (etat === 'absent' && !pointeAuj && mn > minutesDe(prevu[0].d) + 5) info += ' · en retard';
+    }
+    const lib = { present: 'Présent', pause: 'En pause', absent: 'Absent' }[etat];
+    return '<div class="c-pres"><div class="avatar" style="background:' + esc(s.couleur || '#C9A86A') + '">' + esc(initiale(s)) + '</div><div>' +
+      '<div class="c-nom">' + esc(nomComplet(s)) + '</div><div class="c-info">' + esc(info) + '</div>' +
+      '<span class="pastille p-' + etat + '">' + lib + '</span></div></div>';
+  }).join('');
+  $('#g-contenu').innerHTML =
+    '<h2>Qui est là</h2><p class="g-intro">' + esc(dateLongue(new Date())) + ' · mise à jour en temps réel</p>' +
+    (liste.length
+      ? '<div class="resume"><span class="chip"><b style="color:var(--vert)">' + nb.present + '</b>présents</span><span class="chip"><b style="color:var(--orange)">' + nb.pause + '</b>en pause</span><span class="chip"><b style="color:var(--gris)">' + nb.absent + '</b>absents</span></div><div class="cartes">' + cartes + '</div>'
+      : '<div class="vide">Aucun salarié pour l’instant.<br><br><button class="btn or" data-act="exemples">Ajouter 4 salariés d’exemple</button> <button class="btn" data-act="aller" data-o="salaries">Ajouter un salarié</button></div>');
+}
+
+// ----- Onglet : Planning -----
+function abonnerPlanning(sem) {
+  if (G.plSem === sem) return;
+  (G.plDesabos || []).forEach(f => f());
+  G.plSem = sem; G.pl = null; G.plInfo = null;
+  G.plDesabos = [
+    G.store.ecouter('planning/' + sem, v => { if (G.plSem !== sem) return; G.pl = v || {}; rafraichir(['planning']); }),
+    G.store.ecouter('planningInfo/' + sem, v => { if (G.plSem !== sem) return; G.plInfo = v || {}; rafraichir(['planning']); })
+  ];
+}
+function ongletPlanning() {
+  const sem = G.semaine || cleDate(lundiDe());
+  G.semaine = sem;
+  abonnerPlanning(sem);
+  const l = dateDeCle(sem), auj = cleDate(new Date());
+  const info = G.plInfo || {}, pl = G.pl;
+  const sals = listeSalaries(false);
+  const publie = !!info.publie;
+  let html = '<h2>Planning</h2><p class="g-intro">Cliquez sur une case pour saisir les horaires. Publiez le planning pour l’envoyer par e-mail à toute l’équipe.</p>' +
+    '<div class="pl-nav"><button class="btn petit" data-act="sem" data-n="-7">‹</button><span class="pl-semaine">' + esc(libelleSemaine(sem)) + '</span><button class="btn petit" data-act="sem" data-n="7">›</button>' +
+    '<button class="btn petit" data-act="sem" data-n="0">Cette semaine</button><button class="btn petit" data-act="sem" data-n="next">Semaine prochaine</button></div>' +
+    '<div class="pl-nav"><span class="etat-pl ' + (publie ? 'publie">Publié le ' + esc(new Date(info.publieLe).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })) : 'brouillon">Brouillon · pas encore envoyé') + '</span>' +
+    '<button class="btn" data-act="copier-sem">Copier la semaine précédente</button>' +
+    '<button class="btn or" data-act="publier">' + (publie ? 'Renvoyer à toute l’équipe' : 'Publier et envoyer par e-mail') + '</button></div>' +
+    '<p class="note" style="font-size:17px;margin-bottom:14px">' + (publie
+      ? 'Planning publié : chaque modification est envoyée automatiquement par e-mail au salarié concerné.'
+      : 'Les salariés ne reçoivent rien tant que le planning n’est pas publié. Chaque vendredi à 17 h, le planning publié de la semaine suivante est renvoyé à toute l’équipe.') + '</p>';
+  if (pl === null) { $('#g-contenu').innerHTML = html + '<p class="note">Chargement…</p>'; return; }
+  if (!sals.length) { $('#g-contenu').innerHTML = html + '<div class="vide">Ajoutez d’abord vos salariés (onglet Salariés).</div>'; return; }
+  let totEquipe = 0;
+  html += '<div class="bloc t-wrap"><table class="pl"><tr><th></th>' +
+    JOURS.map((j, i) => { const d = jourDecale(i, l); return '<th class="' + (cleDate(d) === auj ? 'auj' : '') + '">' + j.slice(0, 3) + '<br>' + d.getDate() + '/' + pad2(d.getMonth() + 1) + '</th>'; }).join('') +
+    '<th>Total</th></tr>' +
+    sals.map(([id, s]) => {
+      let tot = 0;
+      const cases = JOURS.map((_, j) => {
+        const cr = listeCreneaux((pl[id] || {})[j]);
+        tot += cr.reduce((a, c) => a + dureeCreneau(c), 0);
+        return '<td class="case' + (cr.length ? ' plein' : '') + '" data-act="case" data-id="' + id + '" data-j="' + j + '">' +
+          (cr.length ? cr.map(c => esc(c.d) + '–' + esc(c.f)).join('<br>') : '<span class="repos">Repos</span>') + '</td>';
+      }).join('');
+      totEquipe += tot;
+      return '<tr><td class="nom"><span class="mini-av" style="background:' + esc(s.couleur || '#555') + ';width:28px;height:28px;font-size:14px;margin-right:8px">' + esc(initiale(s)) + '</span>' + esc(s.prenom) +
+        (s.email ? '' : '<span class="sans-email" title="Pas d’e-mail : ne recevra pas le planning">⚠ e-mail</span>') + '</td>' + cases +
+        '<td class="tot">' + (tot ? dureeTxt(tot * 60000) : '—') + '</td></tr>';
+    }).join('') + '</table></div>' +
+    '<p class="note" style="font-size:17px">Total prévu pour l’équipe : <b style="color:var(--or)">' + dureeTxt(totEquipe * 60000) + '</b></p>';
+  $('#g-contenu').innerHTML = html;
+}
+function ouvrirModalCase() {
+  const { id, j } = G.modalCase;
+  const s = G.salaries[id]; const d = jourDecale(j, dateDeCle(G.semaine));
+  const cr = listeCreneaux(((G.pl || {})[id] || {})[j]);
+  const v = (i, k) => esc(cr[i] ? cr[i][k] : '');
+  $('#g-modal-corps').innerHTML = '<h3>' + esc(s.prenom) + ' · ' + JOURS[j] + ' ' + d.getDate() + ' ' + esc(mois(d)) + '</h3>' +
+    '<div class="ligne-form"><label>Début<input type="time" class="inp" id="c1d" value="' + v(0, 'd') + '"></label><label>Fin<input type="time" class="inp" id="c1f" value="' + v(0, 'f') + '"></label>' +
+    '<span class="note" style="font-size:16px;padding-bottom:12px">Service 1</span></div>' +
+    '<div class="ligne-form"><label>Début<input type="time" class="inp" id="c2d" value="' + v(1, 'd') + '"></label><label>Fin<input type="time" class="inp" id="c2f" value="' + v(1, 'f') + '"></label>' +
+    '<span class="note" style="font-size:16px;padding-bottom:12px">Service 2 (coupure, facultatif)</span></div>' +
+    '<p class="note" style="font-size:16px;letter-spacing:.1em;text-transform:uppercase">Appliquer aussi à</p><div class="jours-chk">' +
+    JOURS.map((n, k) => k === j ? '' : '<label><input type="checkbox" value="' + k + '">' + n.slice(0, 3) + '</label>').join('') + '</div>' +
+    '<div class="ligne-form"><button class="btn or" data-act="sauver-case">Enregistrer</button><button class="btn danger" data-act="repos-case">Mettre en repos</button><button class="btn" data-act="fermer-modal">Annuler</button></div>';
+  $('#g-modal').hidden = false;
+  setTimeout(() => $('#c1d').focus(), 50);
+}
+function fermerModal() { $('#g-modal').hidden = true; ouvrirOnglet(G.onglet); }
+async function enregistrerCase(liste) {
+  const { id, j } = G.modalCase; const sem = G.semaine;
+  const jours = [j].concat($$('.jours-chk input:checked').map(x => +x.value)).sort();
+  const upd = {}; jours.forEach(k => { upd[id + '/' + k] = liste.length ? liste : null; });
+  await G.store.maj('planning/' + sem, upd);
+  $('#g-modal').hidden = true;
+  if (G.plInfo && G.plInfo.publie) {
+    const s = G.salaries[id];
+    if (!s.email) toast('Enregistré · ' + s.prenom + ' n’a pas d’e-mail, il ne sera pas prévenu');
+    else { toast('Enregistré · envoi de l’e-mail à ' + s.prenom + '…'); const r = await envoyerEmail({ action: 'modif', semaine: sem, salaries: [id], jours }); if (r) toast('E-mail de modification envoyé à ' + s.prenom); }
+  } else toast('Enregistré');
+  ouvrirOnglet('planning');
+}
+async function envoyerEmail(payload) {
+  if (DEMO) { toast('Mode démo : les e-mails ne sont pas envoyés'); return null; }
+  let p = G.prive;
+  if (!p) { try { p = G.prive = (await avecDelai(G.store.lire('prive/email'), 8000)) || {}; } catch (e) { p = {}; } }
+  if (!p.url || !p.cle) { toast('E-mails non configurés : Réglages › E-mails du planning'); return null; }
+  try {
+    const r = await avecDelai(fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ cle: p.cle, etab: ETAB }, payload)) }), 45000);
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.erreur || 'erreur inconnue');
+    return j;
+  } catch (e) { toast('Échec de l’envoi des e-mails : ' + (e.message === 'delai' ? 'délai dépassé' : e.message)); return null; }
+}
+
+// ----- Onglet : Pointages du jour -----
+async function ongletPointages() {
+  const d = G.datePointages || cleDate(new Date());
+  const c = $('#g-contenu');
+  c.innerHTML = '<h2>Pointages</h2><p class="g-intro">Détail par jour, avec la photo de chaque pointage. Ajoutez un pointage oublié ou supprimez une erreur : chaque correction est tracée.</p>' +
+    '<div class="ligne-form" style="margin-bottom:20px"><label>Jour<input type="date" class="inp" id="pt-date" value="' + d + '"></label>' +
+    '<button class="btn petit" data-act="jour" data-n="-1">‹ Veille</button><button class="btn petit" data-act="jour" data-n="1">Lendemain ›</button></div>' +
+    '<div id="pt-liste" class="note">Chargement…</div>';
+  let pts, photos = {};
+  try { pts = await avecDelai(G.store.lire('pointages/' + d), 10000) || {}; }
+  catch (e) { if (G.onglet === 'pointages') $('#pt-liste').textContent = 'Impossible de charger les pointages (connexion ?).'; return; }
+  try { photos = await avecDelai(G.store.lire('photos/' + d), 15000) || {}; } catch (e) {}
+  if (G.onglet !== 'pointages' || (G.datePointages || cleDate(new Date())) !== d) return;
+  const parSal = {};
+  for (const pid in pts) { const p = pts[pid]; (parSal[p.salarieId] = parSal[p.salarieId] || []).push(Object.assign({ pid }, p)); }
+  const ids = Object.keys(parSal).sort((a, b) => nomComplet(G.salaries[a]).localeCompare(nomComplet(G.salaries[b]), 'fr'));
+  const maintenant = d === cleDate(new Date()) ? Date.now() : null;
+  let html = ids.length ? '' : '<div class="vide" style="margin-bottom:16px">Aucun pointage ce jour-là.</div>';
+  ids.forEach(id => {
+    const s = G.salaries[id]; const ev = parSal[id].sort((a, b) => a.ts - b.ts);
+    const ses = calculerSessions(ev, maintenant);
+    const tot = ses.reduce((a, x) => a + (x.travail || 0), 0);
+    const anomalies = ses.filter(x => x.anomalie).map(x => x.anomalie);
+    html += '<div class="bloc"><div class="bloc-tete"><div class="c-nom"><span class="mini-av" style="background:' + esc((s && s.couleur) || '#555') + '">' + esc(initiale(s)) + '</span>' + esc(nomComplet(s)) + '</div>' +
+      '<div class="total">' + (tot ? dureeTxt(tot) + (ses.some(x => x.enCours) ? ' (en cours)' : '') : '—') + (anomalies.length ? ' <span class="alerte">· ' + esc(anomalies.join(', ')) + '</span>' : '') + '</div></div>' +
+      '<div class="t-wrap"><table class="t"><tr><th>Heure</th><th>Type</th><th>Photo</th><th></th><th></th></tr>' +
+      ev.map(p => {
+        const ph = photos[p.pid];
+        return '<tr><td style="font-size:22px">' + heure(p.ts) + '</td><td><span class="type" style="--c:' + TYPES[p.type].couleur + '">' + TYPES[p.type].label + '</span></td>' +
+          '<td>' + (ph ? '<img class="vignette" src="' + ph + '" data-act="photo" data-pid="' + p.pid + '" alt="photo">' : (p.photo ? '<span class="note" style="font-size:16px">en attente</span>' : '<span class="note">—</span>')) + '</td>' +
+          '<td>' + (p.manuel ? '<span class="tag">Ajout manuel</span>' : '') + '</td>' +
+          '<td style="text-align:right"><button class="btn petit danger" data-act="suppr-pt" data-pid="' + p.pid + '">Supprimer</button></td></tr>';
+      }).join('') + '</table></div></div>';
+  });
+  const opts = listeSalaries(false).map(([id, s]) => '<option value="' + id + '">' + esc(nomComplet(s)) + '</option>').join('');
+  html += '<div class="bloc"><h3>Ajouter un pointage oublié</h3><div class="ligne-form">' +
+    '<label>Salarié<select class="inp" id="pt-sal">' + opts + '</select></label>' +
+    '<label>Type<select class="inp" id="pt-type">' + ORDRE_TYPES.map(t => '<option value="' + t + '">' + TYPES[t].label + '</option>').join('') + '</select></label>' +
+    '<label>Heure<input type="time" class="inp" id="pt-heure" value="09:00"></label>' +
+    '<button class="btn or" data-act="ajout-pt">Ajouter</button></div></div>';
+  $('#pt-liste').innerHTML = html;
+  G.photosJour = { date: d, photos, pts };
+}
+
+// ----- Onglet : Salariés -----
+function ongletSalaries() {
+  const e = G.editSal ? G.salaries[G.editSal] : null;
+  const couleurDefaut = COULEURS[Object.keys(G.salaries).length % COULEURS.length];
+  const lignes = listeSalaries(true).map(([id, s]) =>
+    '<tr><td><span class="mini-av" style="background:' + esc(s.couleur || '#555') + '">' + esc(initiale(s)) + '</span></td>' +
+    '<td>' + esc(nomComplet(s)) + '</td><td>' + (s.email ? esc(s.email) : '<span class="sans-email">pas d’e-mail</span>') + '</td><td style="letter-spacing:.2em">' + esc(s.pin) + '</td>' +
+    '<td>' + (s.actif === false ? '<span class="pastille p-absent">Désactivé</span>' : '<span class="pastille p-present">Actif</span>') + '</td>' +
+    '<td style="text-align:right"><button class="btn petit" data-act="edit-sal" data-id="' + id + '">Modifier</button></td></tr>').join('');
+  $('#g-contenu').innerHTML = '<h2>Salariés</h2><p class="g-intro">Chaque salarié pointe avec son code personnel à 4 chiffres. Désactivez un salarié qui part : son historique est conservé.</p>' +
+    '<div class="bloc"><h3>' + (e ? 'Modifier ' + esc(e.prenom) : 'Nouveau salarié') + '</h3><div class="ligne-form">' +
+    '<label>Prénom<input class="inp" id="s-prenom" value="' + esc(e ? e.prenom : '') + '" style="width:160px"></label>' +
+    '<label>Nom<input class="inp" id="s-nom" value="' + esc(e ? e.nom : '') + '" style="width:160px"></label>' +
+    '<label>E-mail (planning)<input class="inp" id="s-email" type="email" value="' + esc(e ? (e.email || '') : '') + '" style="width:240px"></label>' +
+    '<label>Code PIN<input class="inp" id="s-pin" inputmode="numeric" maxlength="4" value="' + esc(e ? e.pin : '') + '" style="width:100px;letter-spacing:.2em"></label>' +
+    '<button class="btn" data-act="gen-pin">Générer</button>' +
+    '<label>Couleur<input type="color" class="inp" id="s-couleur" value="' + esc(e ? (e.couleur || couleurDefaut) : couleurDefaut) + '"></label>' +
+    '<label class="coche-l"><input type="checkbox" id="s-actif"' + (!e || e.actif !== false ? ' checked' : '') + '>Actif</label>' +
+    '<button class="btn or" data-act="sauver-sal">' + (e ? 'Enregistrer' : 'Ajouter') + '</button>' +
+    (e ? '<button class="btn" data-act="annuler-sal">Annuler</button>' : '') + '</div></div>' +
+    (lignes ? '<div class="bloc t-wrap"><table class="t"><tr><th></th><th>Nom</th><th>E-mail</th><th>Code</th><th>Statut</th><th></th></tr>' + lignes + '</table></div>'
+      : '<div class="vide">Aucun salarié. <button class="btn or" data-act="exemples" style="margin-left:10px">Ajouter 4 salariés d’exemple</button></div>');
+}
+function pinLibre(pin, sauf) { return !Object.entries(G.salaries).some(([id, s]) => id !== sauf && s && String(s.pin) === pin); }
+function genererPin() { for (let i = 0; i < 500; i++) { const p = String(Math.floor(1000 + Math.random() * 9000)); if (pinLibre(p, G.editSal)) return p; } return ''; }
+
+// ----- Onglet : Export -----
+function ongletExport() {
+  const auj = new Date();
+  const du = G.exportDu || cleDate(new Date(auj.getFullYear(), auj.getMonth(), 1));
+  const au = G.exportAu || cleDate(auj);
+  $('#g-contenu').innerHTML = '<h2>Export</h2><p class="g-intro">Heures travaillées par salarié sur une période (pauses déduites). Le fichier CSV s’ouvre dans Excel et peut être envoyé au comptable.</p>' +
+    '<div class="bloc"><div class="ligne-form"><label>Du<input type="date" class="inp" id="ex-du" value="' + du + '"></label><label>Au<input type="date" class="inp" id="ex-au" value="' + au + '"></label>' +
+    '<button class="btn" data-act="calculer">Afficher</button><button class="btn or" data-act="csv">Télécharger le CSV</button></div></div><div id="ex-res"></div>';
+  calculerExport(false);
+}
+async function donneesExport() {
+  const du = $('#ex-du').value, au = $('#ex-au').value;
+  if (!du || !au || du > au) throw new Error('Période invalide');
+  G.exportDu = du; G.exportAu = au;
+  const fin = cleDate(jourDecale(1, new Date(au + 'T12:00:00')));
+  const brut = await avecDelai(G.store.plage('pointages', du, fin), 20000);
+  const parSal = {};
+  for (const d in brut) for (const pid in brut[d]) { const p = brut[d][pid]; (parSal[p.salarieId] = parSal[p.salarieId] || []).push(Object.assign({ pid }, p)); }
+  const resultat = [];
+  for (const id in parSal) {
+    const ev = parSal[id].sort((a, b) => a.ts - b.ts);
+    const ses = calculerSessions(ev, Date.now()).filter(x => x.date >= du && x.date <= au);
+    if (ses.length) resultat.push({ id, s: G.salaries[id], ses });
+  }
+  resultat.sort((a, b) => nomComplet(a.s).localeCompare(nomComplet(b.s), 'fr'));
+  return { du, au, resultat };
+}
+async function calculerExport(telecharger) {
+  const zone = $('#ex-res'); zone.innerHTML = '<p class="note">Calcul…</p>';
+  let r;
+  try { r = await donneesExport(); } catch (e) { zone.innerHTML = '<p class="erreur">' + esc(e.message === 'delai' ? 'Pas de connexion' : e.message) + '</p>'; return; }
+  if (!r.resultat.length) { zone.innerHTML = '<div class="vide">Aucun pointage sur cette période.</div>'; return; }
+  zone.innerHTML = '<div class="bloc t-wrap"><table class="t"><tr><th>Salarié</th><th>Jours</th><th>Heures travaillées</th><th>À vérifier</th></tr>' +
+    r.resultat.map(x => {
+      const tot = x.ses.reduce((a, s) => a + (s.travail || 0), 0);
+      const jours = new Set(x.ses.filter(s => s.debut).map(s => s.date)).size;
+      const pb = x.ses.filter(s => s.anomalie).length;
+      return '<tr><td>' + esc(nomComplet(x.s)) + '</td><td>' + jours + '</td><td class="total">' + dureeTxt(tot) + '</td><td>' + (pb ? '<span class="alerte">' + pb + ' oubli(s)</span>' : '—') + '</td></tr>';
+    }).join('') + '</table></div>';
+  if (!telecharger) return;
+  const L = [['Date', 'Prénom', 'Nom', 'Arrivée', 'Départ', 'Pauses (min)', 'Heures travaillées', 'Heures (décimal)', 'Remarque']];
+  r.resultat.forEach(x => {
+    let tot = 0;
+    x.ses.forEach(s => {
+      tot += s.travail || 0;
+      L.push([s.date.split('-').reverse().join('/'), x.s ? x.s.prenom : '?', x.s ? (x.s.nom || '') : '', s.debut ? heure(s.debut) : '', s.fin ? heure(s.fin) : '',
+        Math.round(s.pauseMs / 60000), s.travail != null ? dureeCsv(s.travail) : '', s.travail != null ? (s.travail / 3600e3).toFixed(2).replace('.', ',') : '',
+        s.enCours ? 'En cours' : s.anomalie]);
+    });
+    L.push(['TOTAL', x.s ? x.s.prenom : '?', x.s ? (x.s.nom || '') : '', '', '', '', dureeCsv(tot), (tot / 3600e3).toFixed(2).replace('.', ','), '']);
+    L.push([]);
+  });
+  const csv = '﻿' + L.map(l => l.map(v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'pointages_' + ETAB + '_' + r.du + '_au_' + r.au + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Fichier CSV téléchargé');
+}
+
+// ----- Onglet : Appareils -----
+function ongletAppareils() {
+  if (DEMO) {
+    $('#g-contenu').innerHTML = '<h2>Appareils</h2><p class="g-intro">En mode démo, les données restent sur cet appareil. Branchez Firebase (bloc CONFIG du fichier) pour autoriser plusieurs tablettes et consulter les pointages depuis votre téléphone.</p>';
+    return;
+  }
+  const attente = Object.entries(G.demandes).filter(([uid]) => !G.membres[uid]);
+  const membres = Object.entries(G.membres);
+  $('#g-contenu').innerHTML = '<h2>Appareils</h2><p class="g-intro">Une tablette connectée pour la première fois apparaît ici : vérifiez que son code correspond à celui affiché sur la tablette, puis validez-la. Un(e) responsable qui se connecte à l’espace gérant avec son propre compte apparaît aussi ici.</p>' +
+    '<div class="bloc"><h3>En attente de validation</h3>' +
+    (attente.length ? '<div class="t-wrap"><table class="t"><tr><th>Code</th><th>Compte</th><th>Demande</th><th></th></tr>' +
+      attente.map(([uid, d]) => '<tr><td style="letter-spacing:.2em;color:var(--or);font-size:22px">' + esc(uid.slice(0, 6).toUpperCase()) + '</td><td>' + esc(d.email) + '</td><td>' + (d.ts ? new Date(d.ts).toLocaleString('fr-FR') : '') + '</td>' +
+        '<td style="text-align:right;white-space:nowrap">' + (d.type === 'responsable' ? '<span class="tag" style="margin-right:8px">demande responsable</span>' : '') +
+        '<button class="btn petit or" data-act="valider-app" data-role="tablette" data-uid="' + uid + '">Tablette</button> <button class="btn petit or" data-act="valider-app" data-role="gerant" data-uid="' + uid + '">Responsable</button> <button class="btn petit danger" data-act="refuser-app" data-uid="' + uid + '">Refuser</button></td></tr>').join('') + '</table></div>'
+      : '<p class="note">Aucune demande.</p>') + '</div>' +
+    '<div class="bloc"><h3>Appareils et comptes autorisés</h3><div class="t-wrap"><table class="t"><tr><th>Code</th><th>Compte</th><th>Rôle</th><th></th></tr>' +
+    membres.map(([uid, role]) => '<tr><td style="letter-spacing:.2em">' + esc(uid.slice(0, 6).toUpperCase()) + '</td><td>' + esc((G.appareils[uid] && G.appareils[uid].email) || '—') + (uid === G.store.uid() ? ' <span class="tag">vous</span>' : '') + '</td>' +
+      '<td>' + (role === 'gerant' ? 'Gérant / responsable' : 'Tablette') + '</td><td style="text-align:right">' + (uid === G.store.uid() ? '' : '<button class="btn petit danger" data-act="retirer-app" data-uid="' + uid + '">Retirer</button>') + '</td></tr>').join('') +
+    '</table></div></div>';
+}
+
+// ----- Onglet : Réglages -----
+function ongletReglages() {
+  const base = location.origin + location.pathname;
+  const lienK = base + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
+  const lienG = base.replace(/gerant\/?$/, '').replace(/index\.html$/, '') + 'gerant/' + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
+  $('#g-contenu').innerHTML = '<h2>Réglages</h2><p class="g-intro">Identifiant de l’établissement : <b style="color:var(--blanc)">' + esc(ETAB) + '</b>' + (DEMO ? ' · <span style="color:var(--or)">mode démo</span>' : '') + '</p>' +
+    '<div class="bloc"><h3>Établissement</h3><div class="ligne-form">' +
+    '<label>Nom affiché<input class="inp" id="r-nom" value="' + esc(G.config.nom) + '" style="width:280px"></label>' +
+    '<label class="coche-l"><input type="checkbox" id="r-photo"' + (G.config.photo !== false ? ' checked' : '') + '>Photo à chaque pointage</label>' +
+    '<button class="btn or" data-act="sauver-reglages">Enregistrer</button></div>' +
+    '<div class="ligne-form" style="margin-top:18px">' + (G.config.logo ? '<img class="logo-apercu" src="' + G.config.logo + '" alt="logo">' : '<span class="note">Pas de logo</span>') +
+    '<label class="btn" style="display:inline-flex;flex-direction:row;align-items:center;cursor:pointer;color:var(--blanc);font-size:18px">Choisir un logo<input type="file" accept="image/*" id="r-logo" hidden></label>' +
+    (G.config.logo ? '<button class="btn danger" data-act="suppr-logo">Retirer le logo</button>' : '') + '</div></div>' +
+    blocCode() +
+    blocEmails() +
+    '<div class="bloc"><h3>Liens</h3><p class="note">Kiosque (tablette au comptoir)</p><div class="lien-copie">' + esc(lienK) + '</div>' +
+    '<p class="note" style="margin-top:12px">Espace gérant (téléphone, ordinateur)</p><div class="lien-copie">' + esc(lienG) + '</div></div>' +
+    '<div class="bloc"><h3>Données</h3><div class="ligne-form">' +
+    '<button class="btn" data-act="purger">Supprimer les photos de plus de ' + CONFIG.CONSERVATION_PHOTOS_JOURS + ' jours</button>' +
+    '<button class="btn" data-act="plein-ecran">Plein écran</button>' +
+    (DEMO ? '<button class="btn danger" data-act="reset-demo">Réinitialiser la démo</button>' : '') + '</div>' +
+    '<p class="note" style="margin-top:12px">Les photos sont supprimées automatiquement chaque jour au-delà de ' + CONFIG.CONSERVATION_PHOTOS_JOURS + ' jours. Pensez à informer vos salariés par écrit du système de pointage.</p></div>';
+}
+function blocCode() {
+  return '<div class="bloc"><h3>Code gérant</h3><p class="note" style="font-size:17px;margin-bottom:12px">Le code à taper pour ouvrir l\u2019espace gérant (au moins 6 chiffres). Compte : <b style="color:var(--blanc)">' + esc(DEMO ? 'démo' : G.store.email()) + '</b></p>' +
+    '<div class="ligne-form"><label>Nouveau code<input class="inp" id="c-code" type="password" inputmode="numeric" autocomplete="new-password" style="width:180px;letter-spacing:.3em"></label>' +
+    '<label>Confirmer<input class="inp" id="c-code2" type="password" inputmode="numeric" autocomplete="new-password" style="width:180px;letter-spacing:.3em"></label>' +
+    '<button class="btn or" data-act="changer-code">Changer le code</button></div></div>';
+}
+function blocEmails() {
+  if (DEMO) return '<div class="bloc"><h3>E-mails du planning</h3><p class="note">Disponible une fois la pointeuse branchée sur Firebase.</p></div>';
+  if (G.prive === undefined) {
+    G.prive = null;
+    avecDelai(G.store.lire('prive/email'), 8000).then(v => { G.prive = v || {}; }).catch(() => { G.prive = {}; }).then(() => rafraichir(['reglages']));
+  }
+  const p = G.prive || {};
+  return '<div class="bloc"><h3>E-mails du planning</h3>' +
+    '<p class="note" style="font-size:17px;margin-bottom:12px">Envoi par le script Google relié à votre Gmail : planning publié, modifications, et rappel chaque vendredi à 17 h.</p>' +
+    '<div class="ligne-form"><label>E-mail du responsable (rappels)<input class="inp" id="m-resp" type="email" value="' + esc(G.config.emailGerant || '') + '" style="width:280px"></label></div>' +
+    '<div class="ligne-form" style="margin-top:12px"><label style="flex:1;min-width:260px">Adresse du script (URL /exec)<input class="inp" id="m-url" value="' + esc(p.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec"></label>' +
+    '<label>Clé secrète<input class="inp" id="m-cle" value="' + esc(p.cle || '') + '" style="width:220px"></label><button class="btn" data-act="gen-cle">Générer</button></div>' +
+    '<div class="ligne-form" style="margin-top:12px"><button class="btn or" data-act="sauver-email">Enregistrer</button><button class="btn" data-act="test-email">Envoyer un e-mail de test</button></div></div>';
+}
+async function purgerPhotos(manuel) {
+  const upd = {};
+  for (let i = CONFIG.CONSERVATION_PHOTOS_JOURS; i < CONFIG.CONSERVATION_PHOTOS_JOURS + 150; i++) upd[cleDate(jourDecale(-i))] = null;
+  try {
+    await avecDelai(G.store.maj('photos', upd), 15000);
+    await G.store.ecrire('config/dernierePurge', cleDate(new Date()));
+    if (manuel) toast('Anciennes photos supprimées');
+  } catch (e) { if (manuel) toast('Échec de la suppression (connexion ?)'); }
+}
+function purgerPhotosAuto() { if (G.ouvert && G.config.dernierePurge !== cleDate(new Date())) purgerPhotos(false); }
+
+function redimensionnerImage(fichier, max) {
+  return new Promise((ok, ko) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        ok(c.toDataURL('image/png'));
+      };
+      img.onerror = ko; img.src = r.result;
+    };
+    r.onerror = ko; r.readAsDataURL(fichier);
+  });
+}
+
+// ----- Actions de l'espace gérant -----
+const ACTIONS_G = {
+  aller(d) { ouvrirOnglet(d.o); },
+  sem(d) {
+    if (d.n === '0') G.semaine = cleDate(lundiDe());
+    else if (d.n === 'next') G.semaine = cleDate(jourDecale(7, lundiDe()));
+    else G.semaine = cleDate(jourDecale(+d.n, dateDeCle(G.semaine)));
+    ongletPlanning();
+  },
+  case(d) { G.modalCase = { id: d.id, j: +d.j }; ouvrirModalCase(); },
+  'fermer-modal'() { fermerModal(); },
+  async 'sauver-case'() {
+    const liste = [];
+    for (const [a, b] of [['#c1d', '#c1f'], ['#c2d', '#c2f']]) {
+      const dv = $(a).value, fv = $(b).value;
+      if (!dv && !fv) continue;
+      if (!dv || !fv) return toast('Indiquez l’heure de début ET de fin');
+      if (dv === fv) return toast('Le début et la fin sont identiques');
+      liste.push({ d: dv, f: fv });
+    }
+    if (!liste.length) return toast('Saisissez au moins un horaire, ou cliquez sur « Mettre en repos »');
+    await enregistrerCase(liste);
+  },
+  async 'repos-case'() { await enregistrerCase([]); },
+  async 'copier-sem'() {
+    const prec = cleDate(jourDecale(-7, dateDeCle(G.semaine)));
+    const data = await avecDelai(G.store.lire('planning/' + prec), 10000);
+    if (!data) return toast('La semaine précédente est vide');
+    if (G.pl && Object.keys(G.pl).length && !confirm('Remplacer le planning de cette semaine par celui de la semaine précédente ?')) return;
+    await G.store.ecrire('planning/' + G.semaine, data);
+    if (G.plInfo && G.plInfo.publie) {
+      const ids = listeSalaries(false).map(([id]) => id);
+      const r = await envoyerEmail({ action: 'modif', semaine: G.semaine, salaries: ids, jours: [0, 1, 2, 3, 4, 5, 6] });
+      if (r) toast('Planning copié · ' + r.envoyes + ' e-mail(s) envoyé(s)');
+    } else toast('Planning copié');
+  },
+  async publier() {
+    const sals = listeSalaries(false);
+    const avecEmail = sals.filter(([, s]) => s.email).length;
+    if (!avecEmail && !DEMO) return toast('Aucun salarié n’a d’e-mail (onglet Salariés)');
+    if (!confirm(libelleSemaine(G.semaine) + '\n\nPublier et envoyer le planning par e-mail à ' + avecEmail + ' salarié(s) ?' + (avecEmail < sals.length ? '\n(' + (sals.length - avecEmail) + ' sans e-mail ne le recevront pas)' : ''))) return;
+    await G.store.maj('planningInfo/' + G.semaine, { publie: true, publieLe: Date.now(), par: G.store.email() || 'gérant' });
+    journal('planning_publie', { semaine: G.semaine });
+    const r = await envoyerEmail({ action: 'publier', semaine: G.semaine });
+    if (r) toast('Planning publié · ' + r.envoyes + ' e-mail(s) envoyé(s)');
+  },
+  async 'changer-code'() {
+    const c1 = $('#c-code').value.trim(), c2 = $('#c-code2').value.trim();
+    if (!/^\d{6,}$/.test(c1)) return toast('Le code doit contenir au moins 6 chiffres');
+    if (c1 !== c2) return toast('Les deux codes ne sont pas identiques');
+    if (DEMO) return toast('Mode démo : pas de code');
+    try {
+      await G.store.auth.currentUser.updatePassword(c1);
+      LS.set('pt_gerant_email', G.store.email());
+      $('#c-code').value = ''; $('#c-code2').value = '';
+      journal('code_gerant_modifie', { compte: G.store.email() });
+      toast('Code gérant modifié');
+    } catch (e) {
+      toast(/recent-login/.test(e.code || '') ? 'Par sécurité, déconnectez-vous et reconnectez-vous, puis recommencez' : 'Échec : ' + (e.code || e.message));
+    }
+  },
+  'gen-cle'() { $('#m-cle').value = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); },
+  async 'sauver-email'() {
+    const url = $('#m-url').value.trim(), cle = $('#m-cle').value.trim(), resp = $('#m-resp').value.trim().toLowerCase();
+    if (url && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return toast('L’adresse doit finir par /exec');
+    document.activeElement && document.activeElement.blur();
+    await G.store.ecrire('prive/email', { url, cle });
+    await G.store.maj('config', { emailGerant: resp });
+    G.prive = { url, cle };
+    toast('Réglages e-mail enregistrés');
+  },
+  async 'test-email'() {
+    const dest = ($('#m-resp') && $('#m-resp').value.trim()) || G.config.emailGerant || G.store.email();
+    toast('Envoi du test à ' + dest + '…');
+    const r = await envoyerEmail({ action: 'test', email: dest });
+    if (r) toast('E-mail de test envoyé à ' + dest);
+  },
+  async exemples() {
+    const ex = [['Sarah', 'Benali'], ['Karim', 'Haddad'], ['Lina', 'Moreau'], ['Youssef', 'Amrani']];
+    const upd = {};
+    ex.forEach(([p, n], i) => {
+      let pin = ['1234', '2345', '3456', '4567'][i]; if (!pinLibre(pin)) pin = genererPin();
+      upd['s' + genId() + i] = { prenom: p, nom: n, pin, couleur: COULEURS[i], actif: true };
+    });
+    await G.store.maj('salaries', upd); journal('salaries_exemple', '4 salariés d’exemple'); toast('4 salariés ajoutés (codes 1234, 2345, 3456, 4567)');
+  },
+  jour(d) { const base = new Date(($('#pt-date').value || cleDate(new Date())) + 'T12:00:00'); G.datePointages = cleDate(jourDecale(+d.n, base)); ongletPointages(); },
+  photo(d) {
+    const pj = G.photosJour; if (!pj) return;
+    const p = pj.pts[d.pid];
+    $('#vis-img').src = pj.photos[d.pid];
+    $('#vis-legende').textContent = nomComplet(G.salaries[p.salarieId]) + ' · ' + TYPES[p.type].label + ' · ' + heure(p.ts);
+    $('#visionneuse').hidden = false;
+  },
+  async 'suppr-pt'(d) {
+    const pj = G.photosJour; const p = pj && pj.pts[d.pid]; if (!p) return;
+    if (!confirm('Supprimer le pointage « ' + TYPES[p.type].label + ' à ' + heure(p.ts) + ' » de ' + nomComplet(G.salaries[p.salarieId]) + ' ?')) return;
+    await G.store.maj('', { ['pointages/' + pj.date + '/' + d.pid]: null, ['photos/' + pj.date + '/' + d.pid]: null });
+    journal('suppression', { date: pj.date, pid: d.pid, pointage: p });
+    toast('Pointage supprimé'); ongletPointages();
+  },
+  async 'ajout-pt'() {
+    const sal = $('#pt-sal').value, type = $('#pt-type').value, h = $('#pt-heure').value;
+    const date = $('#pt-date').value;
+    if (!sal || !h || !date) return toast('Choisissez un salarié et une heure');
+    const ts = new Date(date + 'T' + h + ':00').getTime();
+    const pid = G.store.nouvelleCle();
+    const data = { salarieId: sal, type, ts, photo: false, manuel: true, par: G.store.email() || 'gérant', appareil: G.store.uid() || 'gerant' };
+    await G.store.ecrire('pointages/' + cleDate(new Date(ts)) + '/' + pid, data);
+    journal('ajout_manuel', { pid, pointage: data });
+    toast('Pointage ajouté'); ongletPointages();
+  },
+  'edit-sal'(d) { G.editSal = d.id; ongletSalaries(); $('#g-contenu').scrollTop = 0; },
+  'annuler-sal'() { G.editSal = null; ongletSalaries(); },
+  'gen-pin'() { $('#s-pin').value = genererPin(); },
+  async 'sauver-sal'() {
+    const prenom = $('#s-prenom').value.trim(), nom = $('#s-nom').value.trim(), pin = $('#s-pin').value.trim();
+    if (!prenom) return toast('Le prénom est obligatoire');
+    if (!/^\d{4}$/.test(pin)) return toast('Le code doit faire exactement 4 chiffres');
+    if (!pinLibre(pin, G.editSal)) return toast('Ce code est déjà utilisé par un autre salarié');
+    const id = G.editSal || 's' + genId();
+    const email = $('#s-email').value.trim().toLowerCase();
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Adresse e-mail invalide');
+    const obj = { prenom, nom, pin, email, couleur: $('#s-couleur').value, actif: $('#s-actif').checked };
+    document.activeElement && document.activeElement.blur();
+    await G.store.ecrire('salaries/' + id, obj);
+    journal(G.editSal ? 'salarie_modifie' : 'salarie_ajoute', { id, prenom, nom });
+    toast(G.editSal ? 'Salarié modifié' : prenom + ' ajouté(e) · code ' + pin);
+    G.editSal = null; ongletSalaries();
+  },
+  calculer() { calculerExport(false); },
+  csv() { calculerExport(true); },
+  async 'valider-app'(d) {
+    const dem = G.demandes[d.uid] || {};
+    const role = d.role === 'gerant' ? 'gerant' : 'tablette';
+    if (role === 'gerant' && !confirm('Donner l’accès complet (planning, salariés, pointages) à ' + (dem.email || 'ce compte') + ' ?')) return;
+    await G.store.maj('', { ['membres/' + d.uid]: role, ['appareils/' + d.uid]: { email: dem.email || '', role, ts: Date.now() }, ['demandes/' + d.uid]: null });
+    journal('appareil_valide', { uid: d.uid, email: dem.email, role }); toast(role === 'gerant' ? 'Responsable validé' : 'Tablette validée');
+  },
+  async 'refuser-app'(d) { await G.store.supprimer('demandes/' + d.uid); toast('Demande refusée'); },
+  async 'retirer-app'(d) {
+    if (!confirm('Retirer cet appareil ? Il ne pourra plus pointer.')) return;
+    await G.store.maj('', { ['membres/' + d.uid]: null, ['appareils/' + d.uid]: null });
+    journal('appareil_retire', { uid: d.uid }); toast('Appareil retiré');
+  },
+  async 'sauver-reglages'() {
+    const nom = $('#r-nom').value.trim() || CONFIG.NOM_PAR_DEFAUT;
+    document.activeElement && document.activeElement.blur();
+    await G.store.maj('config', { nom, photo: $('#r-photo').checked });
+    toast('Réglages enregistrés');
+  },
+  async 'suppr-logo'() { await G.store.supprimer('config/logo'); toast('Logo retiré'); },
+  purger() { purgerPhotos(true); },
+  'plein-ecran'() {
+    const el = document.documentElement;
+    const f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (f) f.call(el).catch(() => toast('Plein écran non disponible sur cet appareil'));
+    else toast('Sur iPad : Partager › « Sur l’écran d’accueil » pour le plein écran');
+  },
+  'reset-demo'() {
+    if (!confirm('Effacer toutes les données de la démo ?')) return;
+    Object.keys(localStorage).filter(k => k.startsWith('pt_')).forEach(k => localStorage.removeItem(k));
+    location.reload();
+  }
+};
+
+/* =========================================================
+   ÉVÉNEMENTS
+   ========================================================= */
+function brancherEvenements() {
+  // Interdire menu contextuel, zoom par pincement
+  document.addEventListener('contextmenu', e => { if (!e.target.closest('.gerant')) e.preventDefault(); });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  // Clavier (pratique pour tester sur ordinateur)
+  document.addEventListener('keydown', e => {
+    if (!$('#gerant').hidden) return;
+    if ($('#ecran-accueil').classList.contains('actif')) {
+      if (/^\d$/.test(e.key)) touche(e.key);
+      else if (e.key === 'Backspace') touche('del');
+      else if (e.key === 'Enter') touche('ok');
+    } else if (e.key === 'Escape' && !$('#ecran-chargement').classList.contains('actif')) retourAccueil();
+  });
+
+  // Actions
+  $('#actions').addEventListener('click', e => { const b = e.target.closest('.btn-action'); if (b && !b.disabled) pointer(b.dataset.type); });
+  $('#act-annuler').addEventListener('click', retourAccueil);
+  $('#ecran-confirmation').addEventListener('pointerdown', retourAccueil);
+
+  // Appui long 3 s sur le nom → espace gérant
+  const nom = $('#nom-etab'); let t = null;
+  nom.addEventListener('pointerdown', () => { nom.classList.add('appui'); t = setTimeout(() => { nom.classList.remove('appui'); vibrer(40); ouvrirGerant(false); }, 3000); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => nom.addEventListener(ev, () => { clearTimeout(t); nom.classList.remove('appui'); }));
+
+  // Connexion tablette
+  $('#form-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#login-btn'); btn.disabled = true; $('#login-erreur').textContent = '';
+    try { await store.connexion($('#login-email').value.trim(), $('#login-mdp').value); }
+    catch (err) { $('#login-erreur').textContent = messageErreurAuth(err); }
+    btn.disabled = false;
+  });
+  $('#attente-gerant').addEventListener('click', () => ouvrirGerant(false));
+  $('#attente-deco').addEventListener('click', () => store && store.deconnexion());
+
+  // Espace gérant
+  $('#form-g-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#g-login-btn'); btn.disabled = true; $('#g-erreur').textContent = '';
+    const rester = $('#g-rester').checked;
+    LS.set('pt_gerant_rester', rester);
+    if (G.store && G.store.persistance !== undefined && G.pleinePage) G.store.persistance = rester ? 'local' : 'session';
+    const emailSaisi = $('#g-email').hidden ? '' : $('#g-email').value.trim();
+    const email = emailSaisi || LS.get('pt_gerant_email', CONFIG.EMAIL_GERANT);
+    if (emailSaisi) LS.set('pt_gerant_email', emailSaisi);
+    try { await G.store.connexion(email, $('#g-mdp').value); }
+    catch (err) { const m = messageErreurAuth(err); $('#g-erreur').textContent = /incorrect/.test(m) && $('#g-email').hidden ? 'Code incorrect' : m; btn.disabled = false; }
+  });
+  $('#g-annuler-login').addEventListener('click', fermerGerant);
+  $('#g-autre').addEventListener('click', () => { const e = $('#g-email'); e.hidden = !e.hidden; e.required = !e.hidden; if (!e.hidden) e.focus(); $('#g-autre').textContent = e.hidden ? 'Se connecter avec un autre compte' : 'Utiliser le compte gérant'; });
+  $('#g-retour').addEventListener('click', fermerGerant);
+  $('#g-deco').addEventListener('click', deconnexionGerant);
+  $('#g-nav').addEventListener('click', e => { const b = e.target.closest('.g-onglet'); if (b) { G.editSal = null; ouvrirOnglet(b.dataset.onglet); } });
+  $('#g-contenu').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const f = ACTIONS_G[b.dataset.act];
+    if (f) Promise.resolve(f(b.dataset, b)).catch(err => { console.warn(err); toast('Action refusée ou hors ligne'); });
+  });
+  $('#g-modal').addEventListener('click', e => {
+    if (e.target.id === 'g-modal') return fermerModal();
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const f = ACTIONS_G[b.dataset.act];
+    if (f) Promise.resolve(f(b.dataset, b)).catch(err => { console.warn(err); toast('Action refusée ou hors ligne'); });
+  });
+  $('#g-contenu').addEventListener('change', async e => {
+    if (e.target.id === 'pt-date') { G.datePointages = e.target.value; ongletPointages(); }
+    if (e.target.id === 'r-logo' && e.target.files[0]) {
+      try { const logo = await redimensionnerImage(e.target.files[0], 400); await G.store.ecrire('config/logo', logo); toast('Logo enregistré'); }
+      catch (err) { toast('Image illisible'); }
+    }
+  });
+  $('#visionneuse').addEventListener('click', () => { $('#visionneuse').hidden = true; });
+
+  window.addEventListener('online', () => { enLigne = true; majStatut(); viderFile(); });
+  window.addEventListener('offline', () => { enLigne = false; majStatut(); });
+}
+
+/* =========================================================
+   DÉMARRAGE
+   ========================================================= */
+function demarrer() {
+  appliquerConfig();
+  majHorloge(); setInterval(majHorloge, 1000);
+  construirePave();
+  brancherEvenements();
+
+  if (DEMO) {
+    store = new LocalStore();
+    store.initDemo();
+    if (MODE_GERANT) return ouvrirGerant(true);
+    return lancerKiosque();
+  }
+  if (typeof firebase === 'undefined') {
+    $('#chargement-msg').textContent = 'Impossible de charger Firebase. Vérifiez la connexion Internet puis rechargez la page.';
+    return;
+  }
+  if (MODE_GERANT) { afficher('chargement'); return ouvrirGerant(true); }
+  store = new FirebaseStore('kiosque', 'local');
+  store.surAuth(u => {
+    if (!u) { if (kiosqueLance) location.reload(); else afficher('login'); return; }
+    entrerTablette();
+  });
+}
+demarrer();
+// Application installable + ouverture hors ligne
+if (!window.FORCE_GERANT && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
