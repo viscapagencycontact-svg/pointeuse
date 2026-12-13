@@ -104,9 +104,24 @@ button{font-family:var(--sans);cursor:pointer}
 .blocage{position:absolute;inset:-12px;background:rgba(11,11,11,.95);border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   font-size:26px;letter-spacing:.16em;text-transform:uppercase;color:var(--rouge);text-align:center;gap:6px}
 .blocage b{font-size:110px;color:var(--blanc);font-weight:300;letter-spacing:0}
+/* Tailles qui s'adaptent à la hauteur de l'écran (évite les chevauchements sur tablette) */
+.horloge{font-size:min(17vw,30vh)}
+.touche{width:clamp(64px,min(10vw,11.5vh),114px);height:clamp(64px,min(10vw,11.5vh),114px);font-size:clamp(30px,min(4.4vw,5vh),46px)}
+.pave{gap:clamp(10px,1.8vh,16px)}
+.accueil-grille{min-height:0;overflow:hidden}
 @media (orientation:portrait){
-  .accueil-grille{grid-template-columns:1fr;gap:28px;padding:0 24px;align-content:center}
-  .horloge{font-size:clamp(110px,24vw,190px)}
+  .entete{padding-top:2.5vh}
+  .nom-etab{font-size:min(6vw,3.4vh)}
+  .accueil-grille{grid-template-columns:1fr;gap:2.5vh;padding:0 24px;align-content:center}
+  .horloge{font-size:min(24vw,13vh)}
+  .bloc-horloge .filet{margin:1.6vh auto !important}
+  .date-jour{font-size:min(4.4vw,2.6vh)}
+  .pin-titre{font-size:min(4vw,2.3vh)}
+  .points{margin:1.4vh 0 .6vh}
+  .touche{width:min(20vw,9.6vh);height:min(20vw,9.6vh);font-size:min(8vw,4.4vh)}
+  .touche.sec{font-size:min(3.4vw,1.9vh)}
+  .pave{gap:min(3.5vw,1.6vh)}
+  .pied{flex-direction:column;gap:6px;text-align:center;font-size:min(3.4vw,1.9vh);padding-bottom:2vh}
 }
 
 /* ---------- Choix de l'action ---------- */
