@@ -976,7 +976,7 @@ function panneauGerant() {
   $('#g-login').hidden = true; $('#g-panneau').hidden = false;
   const s = G.store;
   const ab = (p, f) => G.desabos.push(s.ecouter(p, f));
-  ab('config', v => { G.config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); $('#g-nom').textContent = G.config.nom; rafraichir(['presence', 'reglages']); });
+  ab('config', v => { if (!DEMO && (!v || !v.nom)) s.maj('config', { nom: CONFIG.NOM_PAR_DEFAUT }).catch(() => {}); G.config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); $('#g-nom').textContent = G.config.nom; rafraichir(['presence', 'reglages']); });
   ab('salaries', v => { G.salaries = v || {}; rafraichir(['presence', 'salaries']); });
   G.jours = {};
   [cleDate(jourDecale(-1)), cleDate(new Date())].forEach(d => ab('pointages/' + d, v => { G.jours[d] = v || {}; rafraichir(['presence']); }));
