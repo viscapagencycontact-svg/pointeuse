@@ -362,11 +362,12 @@ table.pl{border-collapse:separate;border-spacing:6px;min-width:940px;width:100%}
       <div class="marque">Espace gérant</div>
       <div class="filet"></div>
       <h2 id="g-login-etab"></h2>
-      <input class="champ" id="g-email" type="email" placeholder="E-mail du gérant" autocomplete="username" required>
-      <input class="champ" id="g-mdp" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+      <input class="champ" id="g-email" type="email" placeholder="E-mail du compte" autocomplete="username" hidden>
+      <input class="champ" id="g-mdp" type="password" inputmode="numeric" placeholder="Code gérant" autocomplete="current-password" required style="text-align:center;font-size:30px;letter-spacing:.4em;height:70px">
       <label class="note" style="display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:19px;cursor:pointer"><input type="checkbox" id="g-rester" style="width:22px;height:22px;accent-color:var(--or)">Rester connecté sur cet appareil</label>
       <button class="btn-or" id="g-login-btn" type="submit">Se connecter</button>
       <p class="erreur" id="g-erreur"></p>
+      <button class="btn-lien" type="button" id="g-autre">Se connecter avec un autre compte</button>
       <p class="note" style="font-size:16px">Sur la tablette du comptoir, laissez la case décochée : déconnexion automatique après 5 minutes sans activité.</p>
       <button class="btn-lien seul-kiosque" type="button" id="g-annuler-login">Retour au kiosque</button>
     </form>
@@ -416,6 +417,7 @@ const CONFIG = {
     appId: "1:545591503086:web:98bdca168864ac39236bff"
   },
   ETABLISSEMENT_PAR_DEFAUT: "casa-di-mamabella",   // identifiant (sans espaces ni accents)
+  EMAIL_GERANT: "contact@casadimamabella.com",      // compte gérant : il suffit de taper le code
   NOM_PAR_DEFAUT: "Casa di Mamabella",              // nom affiché (modifiable dans Réglages)
   DELAI_SAISIE_PIN: 10000,      // ms sans toucher pendant la saisie → retour accueil
   DELAI_CHOIX_ACTION: 15000,    // ms sans choisir d'action → retour accueil
@@ -433,7 +435,9 @@ const CONFIG = {
    ========================================================= */
 const PARAMS = new URLSearchParams(location.search);
 const ETAB = (PARAMS.get('e') || CONFIG.ETABLISSEMENT_PAR_DEFAUT).toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-const MODE_GERANT = PARAMS.has('gerant');
+const MODE_GERANT = PARAMS.has('gerant') || window.FORCE_GERANT === true;
+// L'espace gérant a sa propre application (dossier gerant/) : on y redirige l'ancien lien ?gerant
+if (PARAMS.has('gerant') && !window.FORCE_GERANT && location.protocol === 'https:') { PARAMS.delete('gerant'); location.replace('gerant/' + (PARAMS.toString() ? '?' + PARAMS : '')); }
 const DEMO = PARAMS.has('demo') || !CONFIG.firebaseConfig.apiKey;
 
 const $ = s => document.querySelector(s);
@@ -1353,7 +1357,7 @@ function ongletAppareils() {
 function ongletReglages() {
   const base = location.origin + location.pathname;
   const lienK = base + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
-  const lienG = base + '?' + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? 'e=' + ETAB + '&' : '') + 'gerant';
+  const lienG = base.replace(/gerant\/?$/, '').replace(/index\.html$/, '') + 'gerant/' + (ETAB !== CONFIG.ETABLISSEMENT_PAR_DEFAUT ? '?e=' + ETAB : '');
   $('#g-contenu').innerHTML = '<h2>Réglages</h2><p class="g-intro">Identifiant de l’établissement : <b style="color:var(--blanc)">' + esc(ETAB) + '</b>' + (DEMO ? ' · <span style="color:var(--or)">mode démo</span>' : '') + '</p>' +
     '<div class="bloc"><h3>Établissement</h3><div class="ligne-form">' +
     '<label>Nom affiché<input class="inp" id="r-nom" value="' + esc(G.config.nom) + '" style="width:280px"></label>' +
@@ -1362,6 +1366,7 @@ function ongletReglages() {
     '<div class="ligne-form" style="margin-top:18px">' + (G.config.logo ? '<img class="logo-apercu" src="' + G.config.logo + '" alt="logo">' : '<span class="note">Pas de logo</span>') +
     '<label class="btn" style="display:inline-flex;flex-direction:row;align-items:center;cursor:pointer;color:var(--blanc);font-size:18px">Choisir un logo<input type="file" accept="image/*" id="r-logo" hidden></label>' +
     (G.config.logo ? '<button class="btn danger" data-act="suppr-logo">Retirer le logo</button>' : '') + '</div></div>' +
+    blocCode() +
     blocEmails() +
     '<div class="bloc"><h3>Liens</h3><p class="note">Kiosque (tablette au comptoir)</p><div class="lien-copie">' + esc(lienK) + '</div>' +
     '<p class="note" style="margin-top:12px">Espace gérant (téléphone, ordinateur)</p><div class="lien-copie">' + esc(lienG) + '</div></div>' +
@@ -1370,6 +1375,12 @@ function ongletReglages() {
     '<button class="btn" data-act="plein-ecran">Plein écran</button>' +
     (DEMO ? '<button class="btn danger" data-act="reset-demo">Réinitialiser la démo</button>' : '') + '</div>' +
     '<p class="note" style="margin-top:12px">Les photos sont supprimées automatiquement chaque jour au-delà de ' + CONFIG.CONSERVATION_PHOTOS_JOURS + ' jours. Pensez à informer vos salariés par écrit du système de pointage.</p></div>';
+}
+function blocCode() {
+  return '<div class="bloc"><h3>Code gérant</h3><p class="note" style="font-size:17px;margin-bottom:12px">Le code à taper pour ouvrir l\u2019espace gérant (au moins 6 chiffres). Compte : <b style="color:var(--blanc)">' + esc(DEMO ? 'démo' : G.store.email()) + '</b></p>' +
+    '<div class="ligne-form"><label>Nouveau code<input class="inp" id="c-code" type="password" inputmode="numeric" autocomplete="new-password" style="width:180px;letter-spacing:.3em"></label>' +
+    '<label>Confirmer<input class="inp" id="c-code2" type="password" inputmode="numeric" autocomplete="new-password" style="width:180px;letter-spacing:.3em"></label>' +
+    '<button class="btn or" data-act="changer-code">Changer le code</button></div></div>';
 }
 function blocEmails() {
   if (DEMO) return '<div class="bloc"><h3>E-mails du planning</h3><p class="note">Disponible une fois la pointeuse branchée sur Firebase.</p></div>';
@@ -1458,6 +1469,21 @@ const ACTIONS_G = {
     journal('planning_publie', { semaine: G.semaine });
     const r = await envoyerEmail({ action: 'publier', semaine: G.semaine });
     if (r) toast('Planning publié · ' + r.envoyes + ' e-mail(s) envoyé(s)');
+  },
+  async 'changer-code'() {
+    const c1 = $('#c-code').value.trim(), c2 = $('#c-code2').value.trim();
+    if (!/^\d{6,}$/.test(c1)) return toast('Le code doit contenir au moins 6 chiffres');
+    if (c1 !== c2) return toast('Les deux codes ne sont pas identiques');
+    if (DEMO) return toast('Mode démo : pas de code');
+    try {
+      await G.store.auth.currentUser.updatePassword(c1);
+      LS.set('pt_gerant_email', G.store.email());
+      $('#c-code').value = ''; $('#c-code2').value = '';
+      journal('code_gerant_modifie', { compte: G.store.email() });
+      toast('Code gérant modifié');
+    } catch (e) {
+      toast(/recent-login/.test(e.code || '') ? 'Par sécurité, déconnectez-vous et reconnectez-vous, puis recommencez' : 'Échec : ' + (e.code || e.message));
+    }
   },
   'gen-cle'() { $('#m-cle').value = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); },
   async 'sauver-email'() {
@@ -1610,10 +1636,14 @@ function brancherEvenements() {
     const rester = $('#g-rester').checked;
     LS.set('pt_gerant_rester', rester);
     if (G.store && G.store.persistance !== undefined && G.pleinePage) G.store.persistance = rester ? 'local' : 'session';
-    try { await G.store.connexion($('#g-email').value.trim(), $('#g-mdp').value); }
-    catch (err) { $('#g-erreur').textContent = messageErreurAuth(err); btn.disabled = false; }
+    const emailSaisi = $('#g-email').hidden ? '' : $('#g-email').value.trim();
+    const email = emailSaisi || LS.get('pt_gerant_email', CONFIG.EMAIL_GERANT);
+    if (emailSaisi) LS.set('pt_gerant_email', emailSaisi);
+    try { await G.store.connexion(email, $('#g-mdp').value); }
+    catch (err) { const m = messageErreurAuth(err); $('#g-erreur').textContent = /incorrect/.test(m) && $('#g-email').hidden ? 'Code incorrect' : m; btn.disabled = false; }
   });
   $('#g-annuler-login').addEventListener('click', fermerGerant);
+  $('#g-autre').addEventListener('click', () => { const e = $('#g-email'); e.hidden = !e.hidden; e.required = !e.hidden; if (!e.hidden) e.focus(); $('#g-autre').textContent = e.hidden ? 'Se connecter avec un autre compte' : 'Utiliser le compte gérant'; });
   $('#g-retour').addEventListener('click', fermerGerant);
   $('#g-deco').addEventListener('click', deconnexionGerant);
   $('#g-nav').addEventListener('click', e => { const b = e.target.closest('.g-onglet'); if (b) { G.editSal = null; ouvrirOnglet(b.dataset.onglet); } });
@@ -1669,7 +1699,7 @@ function demarrer() {
 }
 demarrer();
 // Application installable + ouverture hors ligne
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!window.FORCE_GERANT && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
