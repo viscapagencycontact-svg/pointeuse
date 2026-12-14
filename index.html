@@ -404,6 +404,64 @@ table.t{font-size:14px} .t th{font-size:11px}
   .nom-etab{font-size:min(4vw,2.2vh)}
   .btn-action{padding:20px 22px}
 }
+
+/* ---------- Planning de la semaine sur l'accueil ---------- */
+.col-gauche{display:flex;flex-direction:column;gap:2vh;min-height:0;max-height:100%;padding:1vh 0}
+.col-gauche .bloc-horloge{padding:2.4vh 2vw 2.6vh;flex:none}
+.col-gauche .horloge{font-size:min(8.6vw,14vh)}
+.col-gauche .date-jour{margin-top:.8vh;font-size:clamp(14px,1.6vw,19px)}
+.kp{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border-radius:28px;padding:1.8vh 1.2vw 1.4vh;background:var(--verre);border:1px solid var(--verre-bord);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 20px 60px rgba(0,0,0,.3)}
+.kp-tete{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 .4vw 1vh;font-size:clamp(11px,1.15vw,14px);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gris)}
+.kp-tete span:last-child{letter-spacing:.02em;text-transform:none;color:var(--or2);font-weight:400}
+.kp-scroll{overflow:auto;min-height:0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.kp-scroll::-webkit-scrollbar{display:none}
+.kp-t{width:100%;border-collapse:separate;border-spacing:0 5px;table-layout:fixed}
+.kp-t th{font-weight:500;color:var(--gris);padding:0 0 2px;position:sticky;top:0;background:transparent}
+.kp-t th.kp-n{width:22%}
+.kp-t th span{display:inline-flex;width:clamp(22px,2.4vw,28px);height:clamp(22px,2.4vw,28px);border-radius:50%;align-items:center;justify-content:center;font-size:clamp(10px,1.05vw,13px);border:1px solid var(--verre-bord)}
+.kp-t th.auj span{background:var(--blanc);color:#1A120D;border-color:transparent;box-shadow:0 0 14px rgba(255,255,255,.25)}
+.kp-t th small{display:block;font-size:clamp(9px,.9vw,11px);margin-top:2px;color:var(--gris2)}
+.kp-t th.auj small{color:var(--blanc)}
+.kp-t td{text-align:center;font-size:clamp(10px,1.02vw,13px);font-weight:500;padding:.9vh 1px;background:rgba(255,255,255,.035);color:var(--blanc);line-height:1.3;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kp-t td.auj{background:rgba(255,122,47,.2);color:#fff}
+.kp-t td.kp-off{color:var(--gris2)}
+.kp-t td.kp-nom{text-align:left;padding-left:.6vw;border-radius:14px 0 0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(11px,1.1vw,14px)}
+.kp-t td:last-child{border-radius:0 14px 14px 0}
+.kp-nom i{display:inline-flex;width:clamp(16px,1.7vw,22px);height:clamp(16px,1.7vw,22px);border-radius:50%;font-style:normal;font-size:clamp(9px,.9vw,11px);font-weight:600;align-items:center;justify-content:center;margin-right:6px;color:#fff;vertical-align:middle}
+.kp-vide{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--gris2);font-size:clamp(12px,1.3vw,15px);padding:2vh 1vw}
+@media (orientation:portrait){
+  .col-gauche{gap:1.4vh;padding:0;max-height:none}
+  .col-gauche .bloc-horloge{padding:1.2vh 5vw 1.4vh}
+  .col-gauche .horloge{font-size:min(17vw,8vh)}
+  .col-gauche .date-jour{font-size:min(3.8vw,2vh);margin-top:.4vh}
+  .kp{flex:none;max-height:25vh;padding:1.2vh 2.4vw 1vh}
+  .kp-t th span{width:min(4.6vw,2.6vh);height:min(4.6vw,2.6vh);font-size:min(2.2vw,1.25vh)}
+  .kp-t th small{font-size:min(1.9vw,1.1vh)}
+  .kp-t td{font-size:min(2.15vw,1.3vh);padding:.6vh 1px}
+  .kp-t td.st{font-size:min(1.9vw,1.15vh)}
+  .kp-t td.kp-nom{font-size:min(2.4vw,1.4vh)}
+  .kp-tete{font-size:min(2.2vw,1.3vh);padding-bottom:.6vh}
+  .kp-nom i{width:min(3.6vw,2vh);height:min(3.6vw,2vh);font-size:min(2vw,1.1vh)}
+  .touche{width:min(18vw,7.6vh);height:min(18vw,7.6vh);font-size:min(7vw,3.5vh)}
+  .pave{gap:min(3vw,1.2vh)}
+}
+/* Envoi WhatsApp (espace gérant) */
+.wa-liste{display:flex;flex-direction:column;gap:8px;margin:10px 0 18px}
+.wa-ligne{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--verre-bord)}
+.wa-ligne .c-nom{flex:1;font-size:15px}
+.wa-ligne .note{font-size:13px}
+.btn.wa{background:linear-gradient(135deg,#3FD17A,#1FA855);color:#fff;border-color:transparent;text-decoration:none;display:inline-flex;align-items:center}
+.btn.wa.fait{background:rgba(63,209,122,.15);color:#7BE0AA}
+.envois{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Statuts : congé, absence, férié */
+.case.st{font-size:12px;letter-spacing:.06em;font-weight:600}
+.st-conge{background:rgba(143,168,255,.16)!important;border-color:rgba(143,168,255,.4)!important;color:#B9C8FF!important}
+.st-absence{background:rgba(255,90,71,.14)!important;border-color:rgba(255,90,71,.38)!important;color:#FF9A8C!important}
+.st-ferie{background:rgba(246,194,122,.16)!important;border-color:rgba(246,194,122,.42)!important;color:#F8CF8C!important}
+.st-btn.actif{box-shadow:0 0 0 2px var(--blanc)}
+.kp-t td.st{font-size:clamp(9px,.9vw,11px);font-weight:600}
+
 </style>
 </head>
 <body>
@@ -453,11 +511,13 @@ table.t{font-size:14px} .t th{font-size:11px}
       <div class="nom-etab" id="nom-etab"><img id="logo-etab" alt="" hidden><span id="nom-etab-txt"></span></div>
     </header>
     <div class="accueil-grille">
-      <div class="bloc-horloge">
-        <div class="horloge"><span id="h-h">00</span><span class="dp">:</span><span id="h-m">00</span></div>
-        <div class="filet" style="margin:26px auto"></div>
-        <div class="date-jour" id="date-jour"></div>
-        <div class="semaine-pills" id="semaine-pills"></div>
+      <div class="col-gauche">
+        <div class="bloc-horloge">
+          <div class="horloge"><span id="h-h">00</span><span class="dp">:</span><span id="h-m">00</span></div>
+          <div class="filet" style="margin:26px auto"></div>
+          <div class="date-jour" id="date-jour"></div>
+        </div>
+        <div class="kp" id="kp"></div>
       </div>
       <div class="bloc-pin">
         <div class="pin-titre">Tapez votre code</div>
@@ -650,6 +710,8 @@ const lundiDe = (d) => { const base = d === undefined ? maintenant() : d; return
 const mois = d => new Date(d instanceof Date ? d.getTime() : d).toLocaleDateString('fr-FR', { timeZone: FUSEAU, month: 'long' });
 const minutesDe = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
 function dureeCreneau(c) { let m = minutesDe(c.f) - minutesDe(c.d); if (m <= 0) m += 1440; return m; }
+const STATUTS = { repos: { l: 'Repos', c: 'Repos' }, conge: { l: 'Congé', c: 'Congé' }, absence: { l: 'Absence', c: 'Abs.' }, ferie: { l: 'Jour férié', c: 'Férié' } };
+function statutDe(v) { return v && !Array.isArray(v) && typeof v === 'object' && STATUTS[v.statut] ? v.statut : null; }
 function listeCreneaux(v) { return Array.isArray(v) ? v.filter(c => c && c.d && c.f) : (v && typeof v === 'object' ? Object.values(v).filter(c => c && c.d && c.f) : []); }
 function creneauxTxt(v) { return listeCreneaux(v).map(c => c.d + ' – ' + c.f).join(' · '); }
 function libelleSemaine(cle) {
@@ -841,9 +903,28 @@ function majHorloge() {
   $('#h-h').textContent = pad2(p.h);
   $('#h-m').textContent = pad2(p.mi);
   $('#date-jour').textContent = dateLongue(t);
-  const iA = indexJour(t), lettres = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-  const sp = $('#semaine-pills'); const html = lettres.map((l, i) => '<span' + (i === iA ? ' class="auj"' : '') + '>' + l + '</span>').join('');
-  if (sp.innerHTML !== html) sp.innerHTML = html;
+  majPlanningKiosque();
+}
+// Planning de la semaine affiché sur l'accueil de la tablette
+function hCourt(h) { const [a, b] = String(h).split(':'); return (+a) + 'h' + (b && b !== '00' ? b : ''); }
+function majPlanningKiosque() {
+  const el = $('#kp'); if (!el) return;
+  const t = maintenant(), l = lundiDe(t), iA = indexJour(t);
+  const pl = planningSemaine || {};
+  const lettres = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  const liste = Object.entries(salaries || {}).filter(([, s]) => s && s.actif !== false)
+    .sort((a, b) => (a[1].prenom || '').localeCompare(b[1].prenom || '', 'fr'));
+  let corps;
+  const avecHoraires = liste.filter(([id]) => JOURS.some((_, j) => listeCreneaux((pl[id] || {})[j]).length || statutDe((pl[id] || {})[j])));
+  if (!avecHoraires.length) corps = '<div class="kp-vide">Le planning de la semaine n’est pas encore saisi.</div>';
+  else corps = '<div class="kp-scroll"><table class="kp-t"><thead><tr><th class="kp-n"></th>' +
+    lettres.map((x, i) => '<th' + (i === iA ? ' class="auj"' : '') + '><span>' + x + '</span><small>' + numJour(jourDecale(i, l)) + '</small></th>').join('') + '</tr></thead><tbody>' +
+    avecHoraires.map(([id, s]) => '<tr><td class="kp-nom"><i style="background:' + esc(s.couleur || '#FF7A2F') + '">' + esc((s.prenom || '?').charAt(0).toUpperCase()) + '</i>' + esc(s.prenom || '') + '</td>' +
+      JOURS.map((_, j) => { const v = (pl[id] || {})[j], cr = listeCreneaux(v), st = statutDe(v);
+        return '<td class="' + (j === iA ? 'auj' : '') + (cr.length ? '' : st && st !== 'repos' ? ' st st-' + st : ' kp-off') + '">' + (cr.length ? cr.map(c => hCourt(c.d) + '-<wbr>' + hCourt(c.f)).join('<br>') : st && st !== 'repos' ? STATUTS[st].c : '·') + '</td>'; }).join('') + '</tr>').join('') +
+    '</tbody></table></div>';
+  const html = '<div class="kp-tete"><span>Planning de la semaine</span><span>' + esc(libelleSemaine(cleDate(l)).replace(/^Semaine /, '')) + '</span></div>' + corps;
+  if (majPlanningKiosque.cache !== html) { el.innerHTML = html; majPlanningKiosque.cache = html; }
 }
 function majStatut() {
   const el = $('#statut'); const n = fileAttente.length;
@@ -856,7 +937,7 @@ function lancerKiosque() {
   if (kiosqueLance) return;
   kiosqueLance = true;
   store.ecouter('config', v => { config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); LS.set(K('config'), config); appliquerConfig(); });
-  store.ecouter('salaries', v => { salaries = v || {}; LS.set(K('salaries'), salaries); });
+  store.ecouter('salaries', v => { salaries = v || {}; LS.set(K('salaries'), salaries); majPlanningKiosque(); });
   abonnerJours();
   store.surConnexion(ok => { enLigne = ok; majStatut(); if (ok) viderFile(); });
   store.surDecalage(ms => { decalage = ms; LS.set(K('decalage'), ms); majStatut(); });
@@ -878,7 +959,7 @@ function abonnerJours() {
     pointagesJours[d] = LS.get(K('j_' + d), {});
     desabosJours.push(store.ecouter('pointages/' + d, v => { pointagesJours[d] = v || {}; LS.set(K('j_' + d), pointagesJours[d]); }));
   });
-  desabosJours.push(store.ecouter('planning/' + cleDate(lundiDe()), v => { planningSemaine = v || {}; LS.set(K('planning'), planningSemaine); }));
+  desabosJours.push(store.ecouter('planning/' + cleDate(lundiDe()), v => { planningSemaine = v || {}; LS.set(K('planning'), planningSemaine); majPlanningKiosque(); }));
   try { Object.keys(localStorage).filter(k => k.startsWith(K('j_')) && !dates.some(d => k === K('j_' + d))).forEach(k => localStorage.removeItem(k)); } catch (e) {}
 }
 
@@ -1168,7 +1249,8 @@ function panneauGerant() {
   $('#g-login').hidden = true; $('#g-panneau').hidden = false;
   const s = G.store;
   const ab = (p, f) => G.desabos.push(s.ecouter(p, f));
-  ab('config', v => { if (!DEMO && (!v || !v.nom)) s.maj('config', { nom: CONFIG.NOM_PAR_DEFAUT }).catch(() => {}); G.config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); $('#g-nom').textContent = G.config.nom; rafraichir(['presence', 'reglages']); });
+  ab('config', v => { if (!DEMO && (!v || !v.nom)) s.maj('config', { nom: CONFIG.NOM_PAR_DEFAUT }).catch(() => {});
+    if (!DEMO && v && v.emailGerant) s.maj('config', { emailGerant: null }).catch(() => {}); G.config = Object.assign({ nom: CONFIG.NOM_PAR_DEFAUT, photo: true }, v || {}); $('#g-nom').textContent = G.config.nom; rafraichir(['presence', 'reglages']); });
   ab('salaries', v => { G.salaries = v || {}; rafraichir(['presence', 'salaries']); });
   G.jours = {};
   [cleDate(jourDecale(-1)), cleDate(maintenant())].forEach(d => ab('pointages/' + d, v => { G.jours[d] = v || {}; rafraichir(['presence']); }));
@@ -1182,6 +1264,7 @@ function panneauGerant() {
   G.horloge = setInterval(() => rafraichir(['presence']), 60000);
   armerInactiviteGerant();
   setTimeout(purgerPhotosAuto, 1500);
+  if (!DEMO) [0, 7, 14].forEach(n => { const sem = cleDate(jourDecale(n, lundiDe())); s.lire('planningInfo/' + sem).then(v => { if (v && v.publie) s.maj('planningInfo/' + sem, { publie: null }); }).catch(() => {}); });
   ouvrirOnglet(G.onglet);
 }
 // Sans « Rester connecté » (ou depuis la tablette en mode kiosque) : déconnexion après 5 min sans activité
@@ -1285,16 +1368,16 @@ function ongletPlanning() {
   const l = dateDeCle(sem), auj = cleDate(maintenant());
   const info = G.plInfo || {}, pl = G.pl;
   const sals = listeSalaries(false);
-  const publie = !!info.publie;
-  let html = '<h2>Planning</h2><p class="g-intro">Cliquez sur une case pour saisir les horaires. Publiez le planning pour l’envoyer par e-mail à toute l’équipe.</p>' +
+  const fmt = ts => new Date(ts).toLocaleString('fr-FR', { timeZone: FUSEAU, dateStyle: 'short', timeStyle: 'short' });
+  const envois = [info.emailLe ? 'E-mail le ' + fmt(info.emailLe) : '', info.whatsappLe ? 'WhatsApp le ' + fmt(info.whatsappLe) : ''].filter(Boolean);
+  let html = '<h2>Planning</h2><p class="g-intro">Cliquez sur une case pour saisir les horaires. Le planning de la semaine en cours s’affiche directement sur la tablette.</p>' +
     '<div class="pl-nav"><button class="btn petit" data-act="sem" data-n="-7">‹</button><span class="pl-semaine">' + esc(libelleSemaine(sem)) + '</span><button class="btn petit" data-act="sem" data-n="7">›</button>' +
     '<button class="btn petit" data-act="sem" data-n="0">Cette semaine</button><button class="btn petit" data-act="sem" data-n="next">Semaine prochaine</button></div>' +
-    '<div class="pl-nav"><span class="etat-pl ' + (publie ? 'publie">Publié le ' + esc(new Date(info.publieLe).toLocaleString('fr-FR', { timeZone: FUSEAU, dateStyle: 'short', timeStyle: 'short' })) : 'brouillon">Brouillon · pas encore envoyé') + '</span>' +
-    '<button class="btn" data-act="copier-sem">Copier la semaine précédente</button>' +
-    '<button class="btn or" data-act="publier">' + (publie ? 'Renvoyer à toute l’équipe' : 'Publier et envoyer par e-mail') + '</button></div>' +
-    '<p class="note" style="font-size:17px;margin-bottom:14px">' + (publie
-      ? 'Planning publié : chaque modification est envoyée automatiquement par e-mail au salarié concerné.'
-      : 'Les salariés ne reçoivent rien tant que le planning n’est pas publié. Chaque vendredi à 17 h, le planning publié de la semaine suivante est renvoyé à toute l’équipe.') + '</p>';
+    '<div class="pl-nav"><span class="etat-pl ' + (envois.length ? 'publie">Envoyé · ' + esc(envois.join(' · ')) : 'brouillon">Pas encore envoyé à l’équipe') + '</span>' +
+    '<button class="btn" data-act="copier-sem">Copier la semaine précédente</button></div>' +
+    '<div class="pl-nav envois"><button class="btn wa" data-act="whatsapp">Envoyer par WhatsApp</button>' +
+    '<button class="btn or" data-act="publier">Envoyer par e-mail</button></div>' +
+    '<p class="note" style="font-size:15px;margin-bottom:14px">Rien n’est envoyé automatiquement : l’équipe reçoit le planning seulement quand vous cliquez sur un bouton d’envoi.</p>';
   if (pl === null) { $('#g-contenu').innerHTML = html + '<p class="note">Chargement…</p>'; return; }
   if (!sals.length) { $('#g-contenu').innerHTML = html + '<div class="vide">Ajoutez d’abord vos salariés (onglet Salariés).</div>'; return; }
   let totEquipe = 0;
@@ -1304,14 +1387,14 @@ function ongletPlanning() {
     sals.map(([id, s]) => {
       let tot = 0;
       const cases = JOURS.map((_, j) => {
-        const cr = listeCreneaux((pl[id] || {})[j]);
+        const v = (pl[id] || {})[j], cr = listeCreneaux(v), st = statutDe(v);
         tot += cr.reduce((a, c) => a + dureeCreneau(c), 0);
-        return '<td class="case' + (cr.length ? ' plein' : '') + '" data-act="case" data-id="' + id + '" data-j="' + j + '">' +
-          (cr.length ? cr.map(c => esc(c.d) + '–' + esc(c.f)).join('<br>') : '<span class="repos">Repos</span>') + '</td>';
+        return '<td class="case' + (cr.length ? ' plein' : st && st !== 'repos' ? ' st st-' + st : '') + '" data-act="case" data-id="' + id + '" data-j="' + j + '">' +
+          (cr.length ? cr.map(c => esc(c.d) + '–' + esc(c.f)).join('<br>') : st && st !== 'repos' ? STATUTS[st].l : '<span class="repos">Repos</span>') + '</td>';
       }).join('');
       totEquipe += tot;
       return '<tr><td class="nom"><span class="mini-av" style="background:' + esc(s.couleur || '#555') + ';width:28px;height:28px;font-size:14px;margin-right:8px">' + esc(initiale(s)) + '</span>' + esc(s.prenom) +
-        (s.email ? '' : '<span class="sans-email" title="Pas d’e-mail : ne recevra pas le planning">⚠ e-mail</span>') + '</td>' + cases +
+        (s.email || s.tel ? '' : '<span class="sans-email" title="Ni e-mail ni téléphone">⚠ contact</span>') + '</td>' + cases +
         '<td class="tot">' + (tot ? dureeTxt(tot * 60000) : '—') + '</td></tr>';
     }).join('') + '</table></div>' +
     '<p class="note" style="font-size:17px">Total prévu pour l’équipe : <b style="color:var(--or)">' + dureeTxt(totEquipe * 60000) + '</b></p>';
@@ -1329,7 +1412,9 @@ function ouvrirModalCase() {
     '<span class="note" style="font-size:16px;padding-bottom:12px">Service 2 (coupure, facultatif)</span></div>' +
     '<p class="note" style="font-size:16px;letter-spacing:.1em;text-transform:uppercase">Appliquer aussi à</p><div class="jours-chk">' +
     JOURS.map((n, k) => k === j ? '' : '<label><input type="checkbox" value="' + k + '">' + n.slice(0, 3) + '</label>').join('') + '</div>' +
-    '<div class="ligne-form"><button class="btn or" data-act="sauver-case">Enregistrer</button><button class="btn danger" data-act="repos-case">Mettre en repos</button><button class="btn" data-act="fermer-modal">Annuler</button></div>';
+    '<div class="ligne-form"><button class="btn or" data-act="sauver-case">Enregistrer les horaires</button><button class="btn" data-act="fermer-modal">Annuler</button></div>' +
+    '<p class="note" style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin-top:14px">Ou marquer la journée comme</p>' +
+    '<div class="ligne-form statuts">' + Object.keys(STATUTS).map(k => '<button class="btn st-btn st-' + k + (statutDe(((G.pl || {})[id] || {})[j]) === k ? ' actif' : '') + '" data-act="statut-case" data-s="' + k + '">' + STATUTS[k].l + '</button>').join('') + '</div>';
   $('#g-modal').hidden = false;
   setTimeout(() => $('#c1d').focus(), 50);
 }
@@ -1337,15 +1422,89 @@ function fermerModal() { $('#g-modal').hidden = true; ouvrirOnglet(G.onglet); }
 async function enregistrerCase(liste) {
   const { id, j } = G.modalCase; const sem = G.semaine;
   const jours = [j].concat($$('.jours-chk input:checked').map(x => +x.value)).sort();
-  const upd = {}; jours.forEach(k => { upd[id + '/' + k] = liste.length ? liste : null; });
+  const val = Array.isArray(liste) ? (liste.length ? liste : null) : liste;
+  const upd = {}; jours.forEach(k => { upd[id + '/' + k] = val; });
   await G.store.maj('planning/' + sem, upd);
   $('#g-modal').hidden = true;
-  if (G.plInfo && G.plInfo.publie) {
-    const s = G.salaries[id];
-    if (!s.email) toast('Enregistré · ' + s.prenom + ' n’a pas d’e-mail, il ne sera pas prévenu');
-    else { toast('Enregistré · envoi de l’e-mail à ' + s.prenom + '…'); const r = await envoyerEmail({ action: 'modif', semaine: sem, salaries: [id], jours }); if (r) toast('E-mail de modification envoyé à ' + s.prenom); }
-  } else toast('Enregistré');
+  toast('Enregistré');
   ouvrirOnglet('planning');
+}
+function hLong(h) { const [a, b] = String(h).split(':'); return (+a) + 'h' + b; }
+function jourTxt(v) {
+  const cr = listeCreneaux(v), st = statutDe(v);
+  if (cr.length) return cr.map(c => hLong(c.d) + ' – ' + hLong(c.f)).join(' / ');
+  return st ? STATUTS[st].l : 'Repos';
+}
+function texteSalarie(id, sem) {
+  const s = G.salaries[id], pl = (G.pl || {})[id] || {}, l = dateDeCle(sem);
+  let tot = 0;
+  const lignes = JOURS.map((n, j) => { tot += listeCreneaux(pl[j]).reduce((a, c) => a + dureeCreneau(c), 0); return '• ' + n.slice(0, 3) + ' ' + numJour(jourDecale(j, l)) + ' : ' + jourTxt(pl[j]); });
+  return 'Bonjour ' + s.prenom + ' 👋\nVoici ton planning – ' + libelleSemaine(sem).toLowerCase() + ' :\n\n' + lignes.join('\n') + '\n\nTotal : ' + dureeTxt(tot * 60000) + '\n' + (G.config.nom || CONFIG.NOM_PAR_DEFAUT);
+}
+function texteEquipe(sem) {
+  const l = dateDeCle(sem), pl = G.pl || {};
+  return '📅 *Planning – ' + libelleSemaine(sem) + '*\n' + (G.config.nom || CONFIG.NOM_PAR_DEFAUT) + '\n' +
+    JOURS.map((n, j) => {
+      const lignes = listeSalaries(false).map(([id, s]) => { const v = (pl[id] || {})[j]; return listeCreneaux(v).length || statutDe(v) ? '  ' + s.prenom + ' : ' + jourTxt(v) : ''; }).filter(Boolean);
+      return '\n*' + n + ' ' + numJour(jourDecale(j, l)) + '*\n' + (lignes.length ? lignes.join('\n') : '  —');
+    }).join('\n');
+}
+function telAffiche(t) { return t ? '+' + t.slice(0, 2) + ' ' + t.slice(2).replace(/(\d)(?=(\d{2})+$)/g, '$1 ') : ''; }
+function normaliserTel(v) {
+  let d = String(v || '').replace(/[^\d+]/g, '');
+  if (!d) return '';
+  if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (/^0\d{9}$/.test(d)) d = '33' + d.slice(1);
+  return /^\d{8,15}$/.test(d) ? d : null;
+}
+function marquerWhatsapp() { G.store.maj('planningInfo/' + G.semaine, { whatsappLe: Date.now(), par: G.store.email() || 'gérant' }).catch(() => {}); }
+function ouvrirModalWhatsapp() {
+  const sals = listeSalaries(false);
+  $('#g-modal-corps').innerHTML = '<h3>Envoyer par WhatsApp · ' + esc(libelleSemaine(G.semaine)) + '</h3>' +
+    '<p class="note" style="font-size:15px;margin:6px 0 10px"><b style="color:var(--blanc)">Dans le groupe WhatsApp de l’équipe</b> : appuyez sur le bouton, choisissez WhatsApp puis le groupe ' + esc(G.config.nom || CONFIG.NOM_PAR_DEFAUT) + '.</p>' +
+    '<div class="ligne-form"><button class="btn wa" data-act="wa-image">Envoyer l’image dans le groupe</button><button class="btn" data-act="wa-texte">Copier en texte</button></div>' +
+    '<textarea id="wa-ta" class="inp" hidden style="width:100%;height:140px;margin-top:8px"></textarea>' +
+    '<p class="note" style="font-size:15px;margin:18px 0 0"><b style="color:var(--blanc)">En privé, à un salarié</b> (facultatif, utile après un changement) : WhatsApp s’ouvre avec son planning déjà écrit.</p>' +
+    '<div class="wa-liste">' + sals.map(([id, s]) => '<div class="wa-ligne"><span class="mini-av" style="background:' + esc(s.couleur || '#555') + '">' + esc(initiale(s)) + '</span><span class="c-nom">' + esc(nomComplet(s)) +
+      (s.tel ? ' <span class="note">' + esc(telAffiche(s.tel)) + '</span>' : '') + '</span>' +
+      (s.tel ? '<a class="btn petit wa" data-act="wa-perso" target="_blank" rel="noopener" href="https://wa.me/' + s.tel + '?text=' + encodeURIComponent(texteSalarie(id, G.semaine)) + '">Envoyer</a>'
+             : '<span class="note">pas de numéro</span>') + '</div>').join('') + '</div>' +
+    '<div class="ligne-form"><button class="btn" data-act="fermer-modal">Fermer</button></div>';
+  $('#g-modal').hidden = false;
+}
+async function imagePlanning(sem) {
+  try { await document.fonts.load('600 20px Inter'); } catch (e) {}
+  const sals = listeSalaries(false), pl = G.pl || {}, l = dateDeCle(sem);
+  const W = 1400, colN = 220, cw = (W - 80 - colN) / 7, rh = 74, top = 210, H = top + 70 + sals.length * rh + 70;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2A140A'); g.addColorStop(.5, '#0D0A08'); g.addColorStop(1, '#1C0F08'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const r = x.createRadialGradient(160, 40, 0, 160, 40, 600); r.addColorStop(0, 'rgba(255,110,40,.45)'); r.addColorStop(1, 'rgba(255,110,40,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H);
+  const F = (w, z) => w + ' ' + z + 'px Inter, system-ui, sans-serif';
+  const rr = (a, b, w, h, rad, col) => { x.fillStyle = col; x.beginPath(); x.roundRect(a, b, w, h, rad); x.fill(); };
+  x.fillStyle = '#FBF7F2'; x.font = F(600, 22); x.letterSpacing = '6px'; x.fillText((G.config.nom || CONFIG.NOM_PAR_DEFAUT).toUpperCase(), 40, 70); x.letterSpacing = '0px';
+  x.font = F(300, 54); x.fillText('Planning', 40, 140);
+  x.font = F(400, 26); x.fillStyle = '#FFB067'; x.fillText(libelleSemaine(sem), 40, 182);
+  x.textAlign = 'center';
+  JOURS.forEach((n, j) => { const cx = 40 + colN + cw * j + cw / 2; x.fillStyle = 'rgba(251,247,242,.6)'; x.font = F(600, 18); x.fillText(n.slice(0, 3).toUpperCase(), cx, top + 24); x.font = F(400, 16); x.fillText(numJour(jourDecale(j, l)) + '/' + pad2(numMois(jourDecale(j, l))), cx, top + 48); });
+  const coul = { conge: ['rgba(143,168,255,.2)', '#B9C8FF'], absence: ['rgba(255,90,71,.2)', '#FF9A8C'], ferie: ['rgba(246,194,122,.22)', '#F8CF8C'] };
+  sals.forEach(([id, s], i) => {
+    const y = top + 70 + i * rh;
+    rr(30, y, W - 60, rh - 10, 20, 'rgba(255,255,255,.05)');
+    x.textAlign = 'left'; x.fillStyle = s.couleur || '#FF7A2F'; x.beginPath(); x.arc(64, y + (rh - 10) / 2, 16, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.font = F(600, 16); x.textAlign = 'center'; x.fillText(initiale(s), 64, y + (rh - 10) / 2 + 6);
+    x.textAlign = 'left'; x.font = F(500, 22); x.fillStyle = '#FBF7F2'; x.fillText(s.prenom, 92, y + (rh - 10) / 2 + 8);
+    x.textAlign = 'center';
+    JOURS.forEach((_, j) => {
+      const v = (pl[id] || {})[j], cr = listeCreneaux(v), st = statutDe(v), cx = 40 + colN + cw * j, cy = y + (rh - 10) / 2;
+      if (cr.length) {
+        rr(cx + 4, y + 6, cw - 8, rh - 22, 14, 'rgba(255,122,47,.22)'); x.fillStyle = '#FFFFFF';
+        x.font = F(600, cr.length > 1 ? 15 : 18);
+        cr.forEach((c, k) => x.fillText(hCourt(c.d) + ' – ' + hCourt(c.f), cx + cw / 2, cy + 6 + (k - (cr.length - 1) / 2) * 20));
+      } else if (st && st !== 'repos') { rr(cx + 4, y + 6, cw - 8, rh - 22, 14, coul[st][0]); x.fillStyle = coul[st][1]; x.font = F(600, 16); x.fillText(STATUTS[st].l, cx + cw / 2, cy + 6); }
+      else { x.fillStyle = 'rgba(251,247,242,.3)'; x.font = F(400, 16); x.fillText('Repos', cx + cw / 2, cy + 6); }
+    });
+  });
+  x.textAlign = 'left'; x.font = F(400, 15); x.fillStyle = 'rgba(251,247,242,.35)'; x.fillText('Planning modifiable · consultez aussi la tablette du restaurant', 40, H - 30);
+  return new Promise(res => cv.toBlob(res, 'image/png'));
 }
 async function envoyerEmail(payload) {
   if (DEMO) { toast('Mode démo : les e-mails ne sont pas envoyés'); return null; }
@@ -1410,7 +1569,7 @@ function ongletSalaries() {
   const couleurDefaut = COULEURS[Object.keys(G.salaries).length % COULEURS.length];
   const lignes = listeSalaries(true).map(([id, s]) =>
     '<tr><td><span class="mini-av" style="background:' + esc(s.couleur || '#555') + '">' + esc(initiale(s)) + '</span></td>' +
-    '<td>' + esc(nomComplet(s)) + '</td><td>' + (s.email ? esc(s.email) : '<span class="sans-email">pas d’e-mail</span>') + '</td><td style="letter-spacing:.2em">' + esc(s.pin) + '</td>' +
+    '<td>' + esc(nomComplet(s)) + '</td><td>' + (s.email ? esc(s.email) : '<span class="sans-email">pas d’e-mail</span>') + '</td><td style="white-space:nowrap">' + (s.tel ? esc(telAffiche(s.tel)) : '<span class="sans-email">pas de tél.</span>') + '</td><td style="letter-spacing:.2em">' + esc(s.pin) + '</td>' +
     '<td>' + (s.actif === false ? '<span class="pastille p-absent">Désactivé</span>' : '<span class="pastille p-present">Actif</span>') + '</td>' +
     '<td style="text-align:right"><button class="btn petit" data-act="edit-sal" data-id="' + id + '">Modifier</button></td></tr>').join('');
   $('#g-contenu').innerHTML = '<h2>Salariés</h2><p class="g-intro">Chaque salarié pointe avec son code personnel à 4 chiffres. Désactivez un salarié qui part : son historique est conservé.</p>' +
@@ -1418,13 +1577,14 @@ function ongletSalaries() {
     '<label>Prénom<input class="inp" id="s-prenom" value="' + esc(e ? e.prenom : '') + '" style="width:160px"></label>' +
     '<label>Nom<input class="inp" id="s-nom" value="' + esc(e ? e.nom : '') + '" style="width:160px"></label>' +
     '<label>E-mail (planning)<input class="inp" id="s-email" type="email" value="' + esc(e ? (e.email || '') : '') + '" style="width:240px"></label>' +
+    '<label>Téléphone (WhatsApp)<input class="inp" id="s-tel" type="tel" inputmode="tel" value="' + esc(e && e.tel ? telAffiche(e.tel) : '') + '" placeholder="06 12 34 56 78" style="width:190px"></label>' +
     '<label>Code PIN<input class="inp" id="s-pin" inputmode="numeric" maxlength="4" value="' + esc(e ? e.pin : '') + '" style="width:100px;letter-spacing:.2em"></label>' +
     '<button class="btn" data-act="gen-pin">Générer</button>' +
     '<label>Couleur<input type="color" class="inp" id="s-couleur" value="' + esc(e ? (e.couleur || couleurDefaut) : couleurDefaut) + '"></label>' +
     '<label class="coche-l"><input type="checkbox" id="s-actif"' + (!e || e.actif !== false ? ' checked' : '') + '>Actif</label>' +
     '<button class="btn or" data-act="sauver-sal">' + (e ? 'Enregistrer' : 'Ajouter') + '</button>' +
     (e ? '<button class="btn" data-act="annuler-sal">Annuler</button>' : '') + '</div></div>' +
-    (lignes ? '<div class="bloc t-wrap"><table class="t"><tr><th></th><th>Nom</th><th>E-mail</th><th>Code</th><th>Statut</th><th></th></tr>' + lignes + '</table></div>'
+    (lignes ? '<div class="bloc t-wrap"><table class="t"><tr><th></th><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Code</th><th>Statut</th><th></th></tr>' + lignes + '</table></div>'
       : '<div class="vide">Aucun salarié. <button class="btn or" data-act="exemples" style="margin-left:10px">Ajouter 4 salariés d’exemple</button></div>');
 }
 function pinLibre(pin, sauf) { return !Object.entries(G.salaries).some(([id, s]) => id !== sauf && s && String(s.pin) === pin); }
@@ -1549,8 +1709,7 @@ function blocEmails() {
   }
   const p = G.prive || {};
   return '<div class="bloc"><h3>E-mails du planning</h3>' +
-    '<p class="note" style="font-size:17px;margin-bottom:12px">Envoi par le script Google relié à votre Gmail : planning publié, modifications, et rappel chaque vendredi à 17 h.</p>' +
-    '<div class="ligne-form"><label>E-mail du responsable (rappels)<input class="inp" id="m-resp" type="email" value="' + esc(G.config.emailGerant || '') + '" style="width:280px"></label></div>' +
+    '<p class="note" style="font-size:17px;margin-bottom:12px">Envoi par le script Google relié à Gmail, uniquement quand vous cliquez sur « Envoyer par e-mail » dans le Planning.</p>' +
     '<div class="ligne-form" style="margin-top:12px"><label style="flex:1;min-width:260px">Adresse du script (URL /exec)<input class="inp" id="m-url" value="' + esc(p.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec"></label>' +
     '<label>Clé secrète<input class="inp" id="m-cle" value="' + esc(p.cle || '') + '" style="width:220px"></label><button class="btn" data-act="gen-cle">Générer</button></div>' +
     '<div class="ligne-form" style="margin-top:12px"><button class="btn or" data-act="sauver-email">Enregistrer</button><button class="btn" data-act="test-email">Envoyer un e-mail de test</button></div></div>';
@@ -1607,28 +1766,48 @@ const ACTIONS_G = {
     await enregistrerCase(liste);
   },
   async 'repos-case'() { await enregistrerCase([]); },
+  async 'statut-case'(d) { await enregistrerCase(d.s === 'repos' ? [] : { statut: d.s }); },
   async 'copier-sem'() {
     const prec = cleDate(jourDecale(-7, dateDeCle(G.semaine)));
     const data = await avecDelai(G.store.lire('planning/' + prec), 10000);
     if (!data) return toast('La semaine précédente est vide');
     if (G.pl && Object.keys(G.pl).length && !confirm('Remplacer le planning de cette semaine par celui de la semaine précédente ?')) return;
     await G.store.ecrire('planning/' + G.semaine, data);
-    if (G.plInfo && G.plInfo.publie) {
-      const ids = listeSalaries(false).map(([id]) => id);
-      const r = await envoyerEmail({ action: 'modif', semaine: G.semaine, salaries: ids, jours: [0, 1, 2, 3, 4, 5, 6] });
-      if (r) toast('Planning copié · ' + r.envoyes + ' e-mail(s) envoyé(s)');
-    } else toast('Planning copié');
+    toast('Planning copié');
   },
   async publier() {
     const sals = listeSalaries(false);
     const avecEmail = sals.filter(([, s]) => s.email).length;
     if (!avecEmail && !DEMO) return toast('Aucun salarié n’a d’e-mail (onglet Salariés)');
-    if (!confirm(libelleSemaine(G.semaine) + '\n\nPublier et envoyer le planning par e-mail à ' + avecEmail + ' salarié(s) ?' + (avecEmail < sals.length ? '\n(' + (sals.length - avecEmail) + ' sans e-mail ne le recevront pas)' : ''))) return;
-    await G.store.maj('planningInfo/' + G.semaine, { publie: true, publieLe: Date.now(), par: G.store.email() || 'gérant' });
-    journal('planning_publie', { semaine: G.semaine });
+    if (!confirm(libelleSemaine(G.semaine) + '\n\nEnvoyer le planning par e-mail à ' + avecEmail + ' salarié(s) ?' + (avecEmail < sals.length ? '\n(' + (sals.length - avecEmail) + ' sans e-mail ne le recevront pas)' : ''))) return;
+    toast('Envoi des e-mails…');
     const r = await envoyerEmail({ action: 'publier', semaine: G.semaine });
-    if (r) toast('Planning publié · ' + r.envoyes + ' e-mail(s) envoyé(s)');
+    if (r) {
+      await G.store.maj('planningInfo/' + G.semaine, { emailLe: Date.now(), par: G.store.email() || 'gérant' });
+      journal('planning_envoye_email', { semaine: G.semaine });
+      toast(r.envoyes + ' e-mail(s) envoyé(s)');
+    }
   },
+  whatsapp() { ouvrirModalWhatsapp(); },
+  async 'wa-image'() {
+    const blob = await imagePlanning(G.semaine);
+    const nomF = 'planning-' + G.semaine + '.png';
+    const f = new File([blob], nomF, { type: 'image/png' });
+    marquerWhatsapp();
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: 'Planning', text: libelleSemaine(G.semaine) }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomF; document.body.appendChild(a); a.click(); a.remove();
+    toast('Image téléchargée : envoyez-la dans le groupe WhatsApp de l’équipe');
+  },
+  async 'wa-texte'() {
+    const txt = texteEquipe(G.semaine);
+    try { await navigator.clipboard.writeText(txt); toast('Texte copié : collez-le dans le groupe WhatsApp'); }
+    catch (e) { const ta = $('#wa-ta'); if (ta) { ta.hidden = false; ta.value = txt; ta.select(); } toast('Copiez le texte affiché'); }
+    marquerWhatsapp();
+  },
+  'wa-perso'(d, el) { el.classList.add('fait'); el.textContent = 'Ouvert ✓'; marquerWhatsapp(); },
   async 'changer-code'() {
     const c1 = $('#c-code').value.trim(), c2 = $('#c-code2').value.trim();
     if (!/^\d{6,}$/.test(c1)) return toast('Le code doit contenir au moins 6 chiffres');
@@ -1646,16 +1825,16 @@ const ACTIONS_G = {
   },
   'gen-cle'() { $('#m-cle').value = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); },
   async 'sauver-email'() {
-    const url = $('#m-url').value.trim(), cle = $('#m-cle').value.trim(), resp = $('#m-resp').value.trim().toLowerCase();
+    const url = $('#m-url').value.trim(), cle = $('#m-cle').value.trim();
     if (url && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return toast('L’adresse doit finir par /exec');
     document.activeElement && document.activeElement.blur();
     await G.store.ecrire('prive/email', { url, cle });
-    await G.store.maj('config', { emailGerant: resp });
+
     G.prive = { url, cle };
     toast('Réglages e-mail enregistrés');
   },
   async 'test-email'() {
-    const dest = ($('#m-resp') && $('#m-resp').value.trim()) || G.config.emailGerant || G.store.email();
+    const dest = G.store.email();
     toast('Envoi du test à ' + dest + '…');
     const r = await envoyerEmail({ action: 'test', email: dest });
     if (r) toast('E-mail de test envoyé à ' + dest);
@@ -1706,7 +1885,9 @@ const ACTIONS_G = {
     const id = G.editSal || 's' + genId();
     const email = $('#s-email').value.trim().toLowerCase();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Adresse e-mail invalide');
-    const obj = { prenom, nom, pin, email, couleur: $('#s-couleur').value, actif: $('#s-actif').checked };
+    const tel = normaliserTel($('#s-tel').value);
+    if (tel === null) return toast('Numéro de téléphone invalide');
+    const obj = { prenom, nom, pin, email, tel, couleur: $('#s-couleur').value, actif: $('#s-actif').checked };
     document.activeElement && document.activeElement.blur();
     await G.store.ecrire('salaries/' + id, obj);
     journal(G.editSal ? 'salarie_modifie' : 'salarie_ajoute', { id, prenom, nom });
